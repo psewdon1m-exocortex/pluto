@@ -2,9 +2,9 @@
   "schema": "exocortex.package3.frozen-source.v1",
   "component": "Pluto",
   "version": "0.1.7",
-  "baseGitCommit": "f54bd3ddda963c2b4586c2727bed478b516ad197",
-  "scope": "Package8 reviewed paused source-incarnation recovery after Linux host reboot or remount. Same configured source projection, root/server/device authority, directory inode/mode/plain ancestors and exact old/pending/current observations. No pending originals/retained artifacts. Real WAL-aware backup, explicit pending-mount and incarnation CAS, durable receipt, preserved gap and mandatory subsequent complete guarded source/remote scan. Ordinary startup refusal, immutable operations, baselines, protocol/schema, thresholds and authority unchanged. Actual final candidate CI/signature/native journey/readback/drain gates remain mandatory; historical owner archival NOT_RUN is never PASS. Current remount regression: a changed saved device identity alone must not create another large-file stream when a fresh guarded whole-file SHA matches both the trusted published baseline and current remote. Preserve native incarnation/link/source-generation/pending-original/current authority checks and exact published baseline bytes. RED on f54; scoped race GREEN29. Existing real pending operations and three same-content versions are retained and must be reconciled by the supported lifecycle; no historical PASS or deletion.",
-  "sourceSetSHA256": "a394f1684131153c72daf0eb8bbce016127cf97c430840601b5aa91ca894af58",
+  "baseGitCommit": "fb27e2ef072fb1505a66d23a5834bb7ab5422c6f",
+  "scope": "Package8 reviewed paused source-incarnation recovery after Linux host reboot or remount. Same configured source projection, root/server/device authority, directory inode/mode/plain ancestors and exact old/pending/current observations. No pending originals/retained artifacts. Real WAL-aware backup, explicit pending-mount and incarnation CAS, durable receipt, preserved gap and mandatory subsequent complete guarded source/remote scan. Ordinary startup refusal, immutable operations, baselines, protocol/schema, thresholds and authority unchanged. Actual final candidate CI/signature/native journey/readback/drain gates remain mandatory; historical owner archival NOT_RUN is never PASS. Current remount regression: a changed saved device identity alone must not create another large-file stream when a fresh guarded whole-file SHA matches both the trusted published baseline and current remote. Preserve native incarnation/link/source-generation/pending-original/current authority checks and exact published baseline bytes. RED on f54; scoped race GREEN29. Existing real pending operations and three same-content versions are retained and must be reconciled by the supported lifecycle; no historical PASS or deletion. Complete fresh remount: after current guarded whole-file SHA agreement with trusted baseline/current remote and native incarnation/source/root/authority guards, refresh retained local FileIdentity with generation CAS; keep published baseline/receipts exact and preserve newer dirty work beyond the pre-proof generation. RED on fb27 old-local+old-baseline native-file regression; GREEN30 race assertions/subcases. No source binding or schema rewrite, no remoteCI/publication credit.",
+  "sourceSetSHA256": "046f13a0856130cc91513e69ef77ab8f2bb5c9bdaab2de8decf0db4d50d94288",
   "sourceSetHashEncoding": "SHA256 of UTF8 JSON.stringify(files) in sorted path order",
   "files": [
     {
@@ -1927,9 +1927,9 @@
     },
     {
       "path": "internal/pluto/syncstate/stream_plan.go",
-      "bytes": 11610,
-      "sha256": "f2dbea0a0e48ada5124e9b08bed24a8814e965913083a00943fa7ec8b5123607",
-      "canonical_sha256": "f2dbea0a0e48ada5124e9b08bed24a8814e965913083a00943fa7ec8b5123607",
+      "bytes": 12110,
+      "sha256": "683e850f6f01fd228a49629a11b43fa44011f44e036f2144c6ecc33bffc8d4f0",
+      "canonical_sha256": "683e850f6f01fd228a49629a11b43fa44011f44e036f2144c6ecc33bffc8d4f0",
       "line_endings": "LF"
     },
     {
@@ -1955,9 +1955,9 @@
     },
     {
       "path": "internal/pluto/syncstate/stream_source_proof_p02_test.go",
-      "bytes": 8364,
-      "sha256": "0f66d241ec5e25115c8cfa48d42fa74e597b70a76af369dc64ef272bb7fa20dd",
-      "canonical_sha256": "0f66d241ec5e25115c8cfa48d42fa74e597b70a76af369dc64ef272bb7fa20dd",
+      "bytes": 9886,
+      "sha256": "f4fc0f7c0e7657d01ff19c8fe0f6ad3f7cd4afcfed7d2d919543cd1a186cbb12",
+      "canonical_sha256": "f4fc0f7c0e7657d01ff19c8fe0f6ad3f7cd4afcfed7d2d919543cd1a186cbb12",
       "line_endings": "LF"
     },
     {

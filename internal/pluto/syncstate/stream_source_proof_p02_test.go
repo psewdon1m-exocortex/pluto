@@ -3,6 +3,7 @@ package syncstate
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -59,14 +60,18 @@ func TestStreamV2P02SourceProofHashesBytesAndRejectsChanges(t *testing.T) {
 }
 
 func TestStreamV2P02LargeNoopRechecksBytesAndRetainsNewerWork(t *testing.T) {
-	testStreamV2P02LargeNoopRechecksBytes(t, false)
+	testStreamV2P02LargeNoopRechecksBytes(t, false, false)
 }
 
 func TestStreamV2P02RemountNoopHashesSameBytesWithoutPublication(t *testing.T) {
-	testStreamV2P02LargeNoopRechecksBytes(t, true)
+	testStreamV2P02LargeNoopRechecksBytes(t, true, false)
 }
 
-func testStreamV2P02LargeNoopRechecksBytes(t *testing.T, remounted bool) {
+func TestStreamV2P02RemountNoopRefreshesRetainedLocalIdentity(t *testing.T) {
+	testStreamV2P02LargeNoopRechecksBytes(t, true, true)
+}
+
+func testStreamV2P02LargeNoopRechecksBytes(t *testing.T, remounted, retainedLocal bool) {
 	r, w, s, fixture, dir := stage3Wire(t, 1)
 	if report, err := stage3HTTPScan(t, r, w, s); err != nil || report.Uploaded != 1 {
 		t.Fatal(report, err)
@@ -132,6 +137,9 @@ func testStreamV2P02LargeNoopRechecksBytes(t *testing.T, remounted bool) {
 		if e != nil {
 			return e
 		}
+		if retainedLocal {
+			local.FileIdentity = base.FileIdentity
+		}
 		local.SizeBytes = source.SizeBytes
 		local.MTimeNS = source.MTimeNS
 		local.SHA256 = proof.sha256
@@ -152,6 +160,14 @@ func testStreamV2P02LargeNoopRechecksBytes(t *testing.T, remounted bool) {
 	if err = r.store.db.QueryRow("SELECT descriptor_json FROM baselines WHERE root_id=? AND entry_id=?", "root", id).Scan(&retainedBaseline); err != nil {
 		t.Fatal(err)
 	}
+	var retainedLocalJSON string
+	if err = r.store.db.QueryRow("SELECT descriptor_json FROM local_entries WHERE root_id=? AND entry_id=?", "root", id).Scan(&retainedLocalJSON); err != nil {
+		t.Fatal(err)
+	}
+	var beforeLocal Observation
+	if err = json.Unmarshal([]byte(retainedLocalJSON), &beforeLocal); err != nil {
+		t.Fatal(err)
+	}
 	before := CaptureMetricSnapshot()
 	network := s.Metrics()
 	handled, uploaded, err := s.tryStream(testContext, w, source, id, p02V2Acquire)
@@ -167,6 +183,25 @@ func testStreamV2P02LargeNoopRechecksBytes(t *testing.T, remounted bool) {
 	var afterBaseline string
 	if err = r.store.db.QueryRow("SELECT descriptor_json FROM baselines WHERE root_id=? AND entry_id=?", "root", id).Scan(&afterBaseline); err != nil || afterBaseline != retainedBaseline {
 		t.Fatal("fresh source proof rewrote published baseline", err)
+	}
+	var afterLocalJSON string
+	var afterGeneration int64
+	if err = r.store.db.QueryRow("SELECT generation,descriptor_json FROM local_entries WHERE root_id=? AND entry_id=?", "root", id).Scan(&afterGeneration, &afterLocalJSON); err != nil {
+		t.Fatal(err)
+	}
+	var afterLocal Observation
+	if err = json.Unmarshal([]byte(afterLocalJSON), &afterLocal); err != nil {
+		t.Fatal(err)
+	}
+	wantGeneration := beforeLocal.Generation
+	if retainedLocal {
+		wantGeneration++
+		if afterLocal.ExpectedGeneration != beforeLocal.Generation {
+			t.Fatal("local identity refresh lost generation boundary", beforeLocal, afterLocal)
+		}
+	}
+	if afterLocal.FileIdentity != source.FileIdentity || afterGeneration != wantGeneration || afterLocal.Generation != wantGeneration || afterLocal.HashGeneration != wantGeneration || afterLocal.SHA256 != proof.sha256 {
+		t.Fatal("fresh no-op local identity/hash generation mismatch", beforeLocal, afterLocal, afterGeneration)
 	}
 	var work, streams, newer int
 	if err = r.store.db.QueryRow("SELECT COUNT(*) FROM source_verification WHERE set_id=? AND destination=?", w.SetID, source.Destination).Scan(&work); err != nil {

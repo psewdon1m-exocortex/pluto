@@ -164,7 +164,7 @@ func (s *IsolatedHTTPSession) planStreamWithProof(ctx context.Context, w SourceW
 				return ErrCaptureChanged
 			}
 			if proof.sha256 == base.SHA256 && remote != nil && proof.sha256 == remote.SHA256 {
-				if local.Kind != "file" || local.Presence != "PRESENT" || base.ParentID != local.ParentID || base.Name != local.Name || base.NameKey != local.NameKey || local.FileIdentity != entry.FileIdentity || local.SizeBytes != entry.SizeBytes || local.Generation < base.LocalGeneration {
+				if local.Kind != "file" || local.Presence != "PRESENT" || base.ParentID != local.ParentID || base.Name != local.Name || base.NameKey != local.NameKey || local.SizeBytes != entry.SizeBytes || local.Generation < base.LocalGeneration {
 					return ErrIdentityConflict
 				}
 				binding, e := readJSON[SourceBinding](ctx, tx, "SELECT descriptor_json FROM source_bindings WHERE set_id=? AND source_id=? AND active=1", w.SetID, entry.SourceID)
@@ -175,17 +175,35 @@ func (s *IsolatedHTTPSession) planStreamWithProof(ctx context.Context, w SourceW
 				if e = tx.QueryRowContext(ctx, "SELECT request FROM source_verification WHERE set_id=? AND destination=?", w.SetID, entry.Destination).Scan(&request); e != nil || request != entry.VerificationRequest {
 					return ErrStaleGeneration
 				}
-				// Record only the fresh local digest. This is not a publication and
-				// must not invent a receipt, capture artifact or published mtime.
+				// Fresh guarded bytes may refresh the cached local identity after
+				// remount. Published baseline/receipts remain unchanged. Preserve
+				// work beyond the observation that this proof actually checked.
+				observedGeneration := local.Generation
+				if local.FileIdentity != entry.FileIdentity {
+					if observedGeneration == math.MaxInt64 {
+						return ErrSourceQuota
+					}
+					local.ExpectedGeneration = observedGeneration
+					local.Generation++
+					local.FileIdentity = entry.FileIdentity
+				}
 				local.SHA256 = proof.sha256
 				local.HashGeneration = local.Generation
-				if _, e = tx.ExecContext(ctx, "UPDATE local_entries SET descriptor_json=? WHERE root_id=? AND entry_id=? AND generation=?", string(mustJSON(local)), s.root, localID, local.Generation); e != nil {
+				updated, e := tx.ExecContext(ctx, "UPDATE local_entries SET generation=?,descriptor_json=? WHERE root_id=? AND entry_id=? AND generation=?", local.Generation, string(mustJSON(local)), s.root, localID, observedGeneration)
+				if e != nil {
 					return e
+				}
+				rows, e := updated.RowsAffected()
+				if e != nil {
+					return e
+				}
+				if rows != 1 {
+					return ErrStaleGeneration
 				}
 				if _, e = tx.ExecContext(ctx, "DELETE FROM source_verification WHERE set_id=? AND destination=? AND request=?", w.SetID, entry.Destination, entry.VerificationRequest); e != nil {
 					return e
 				}
-				if _, e = tx.ExecContext(ctx, "DELETE FROM dirty_entries WHERE root_id=? AND entry_id=? AND observed_generation<=? AND remote_seq<=?", s.root, localID, local.Generation, c.Position); e != nil {
+				if _, e = tx.ExecContext(ctx, "DELETE FROM dirty_entries WHERE root_id=? AND entry_id=? AND observed_generation<=? AND remote_seq<=?", s.root, localID, observedGeneration, c.Position); e != nil {
 					return e
 				}
 				verifiedNoop = true
