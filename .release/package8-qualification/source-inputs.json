@@ -2,9 +2,9 @@
   "schema": "exocortex.package3.frozen-source.v1",
   "component": "Pluto",
   "version": "0.1.7",
-  "baseGitCommit": "f8108f38b723abcbec04ced08f688d0222844d8a",
-  "scope": "Package8 reviewed paused source-incarnation recovery after Linux host reboot or remount. Same configured source projection, root/server/device authority, directory inode/mode/plain ancestors and exact old/pending/current observations. No pending originals/retained artifacts. Real WAL-aware backup, explicit pending-mount and incarnation CAS, durable receipt, preserved gap and mandatory subsequent complete guarded source/remote scan. Ordinary startup refusal, immutable operations, baselines, protocol/schema, thresholds and authority unchanged. Actual final candidate CI/signature/native journey/readback/drain gates remain mandatory; historical owner archival NOT_RUN is never PASS.",
-  "sourceSetSHA256": "8b27f648fab24b926c77305580ae3b5fdb1fd1f91b81ace636b0caad568ebb9c",
+  "baseGitCommit": "f54bd3ddda963c2b4586c2727bed478b516ad197",
+  "scope": "Package8 reviewed paused source-incarnation recovery after Linux host reboot or remount. Same configured source projection, root/server/device authority, directory inode/mode/plain ancestors and exact old/pending/current observations. No pending originals/retained artifacts. Real WAL-aware backup, explicit pending-mount and incarnation CAS, durable receipt, preserved gap and mandatory subsequent complete guarded source/remote scan. Ordinary startup refusal, immutable operations, baselines, protocol/schema, thresholds and authority unchanged. Actual final candidate CI/signature/native journey/readback/drain gates remain mandatory; historical owner archival NOT_RUN is never PASS. Current remount regression: a changed saved device identity alone must not create another large-file stream when a fresh guarded whole-file SHA matches both the trusted published baseline and current remote. Preserve native incarnation/link/source-generation/pending-original/current authority checks and exact published baseline bytes. RED on f54; scoped race GREEN29. Existing real pending operations and three same-content versions are retained and must be reconciled by the supported lifecycle; no historical PASS or deletion.",
+  "sourceSetSHA256": "a394f1684131153c72daf0eb8bbce016127cf97c430840601b5aa91ca894af58",
   "sourceSetHashEncoding": "SHA256 of UTF8 JSON.stringify(files) in sorted path order",
   "files": [
     {
@@ -1927,9 +1927,9 @@
     },
     {
       "path": "internal/pluto/syncstate/stream_plan.go",
-      "bytes": 11429,
-      "sha256": "36549e033861c97a93f5c6fdadd7ec6a9e894befe34e12b1220fded9fc672ca7",
-      "canonical_sha256": "36549e033861c97a93f5c6fdadd7ec6a9e894befe34e12b1220fded9fc672ca7",
+      "bytes": 11610,
+      "sha256": "f2dbea0a0e48ada5124e9b08bed24a8814e965913083a00943fa7ec8b5123607",
+      "canonical_sha256": "f2dbea0a0e48ada5124e9b08bed24a8814e965913083a00943fa7ec8b5123607",
       "line_endings": "LF"
     },
     {
@@ -1955,9 +1955,9 @@
     },
     {
       "path": "internal/pluto/syncstate/stream_source_proof_p02_test.go",
-      "bytes": 7340,
-      "sha256": "abcb2c28fc7bd4cc3932ec6c088b6d0d82ca090cc3c572726953900f415e969f",
-      "canonical_sha256": "abcb2c28fc7bd4cc3932ec6c088b6d0d82ca090cc3c572726953900f415e969f",
+      "bytes": 8364,
+      "sha256": "0f66d241ec5e25115c8cfa48d42fa74e597b70a76af369dc64ef272bb7fa20dd",
+      "canonical_sha256": "0f66d241ec5e25115c8cfa48d42fa74e597b70a76af369dc64ef272bb7fa20dd",
       "line_endings": "LF"
     },
     {

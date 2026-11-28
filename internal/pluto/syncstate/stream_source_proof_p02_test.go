@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -58,6 +59,14 @@ func TestStreamV2P02SourceProofHashesBytesAndRejectsChanges(t *testing.T) {
 }
 
 func TestStreamV2P02LargeNoopRechecksBytesAndRetainsNewerWork(t *testing.T) {
+	testStreamV2P02LargeNoopRechecksBytes(t, false)
+}
+
+func TestStreamV2P02RemountNoopHashesSameBytesWithoutPublication(t *testing.T) {
+	testStreamV2P02LargeNoopRechecksBytes(t, true)
+}
+
+func testStreamV2P02LargeNoopRechecksBytes(t *testing.T, remounted bool) {
 	r, w, s, fixture, dir := stage3Wire(t, 1)
 	if report, err := stage3HTTPScan(t, r, w, s); err != nil || report.Uploaded != 1 {
 		t.Fatal(report, err)
@@ -89,6 +98,14 @@ func TestStreamV2P02LargeNoopRechecksBytesAndRetainsNewerWork(t *testing.T) {
 		base.SizeBytes = source.SizeBytes
 		base.SHA256 = proof.sha256
 		base.CaptureProof = nil
+		if remounted {
+			parts := strings.Split(source.FileIdentity, ":")
+			if len(parts) != 3 || parts[0] == "999999" {
+				t.Fatal("expected native device/inode/mode identity", source.FileIdentity)
+			}
+			parts[0] = "999999"
+			base.FileIdentity = strings.Join(parts, ":")
+		}
 		if _, e = tx.Exec("UPDATE baselines SET descriptor_json=? WHERE root_id=? AND entry_id=?", string(mustJSON(base)), "root", id); e != nil {
 			return e
 		}
@@ -131,6 +148,10 @@ func TestStreamV2P02LargeNoopRechecksBytesAndRetainsNewerWork(t *testing.T) {
 	s.features["stream-upload-v1"] = true
 	s.features["scale-transfer-v2"] = true
 	s.streamFileBytes = streamV2MaximumFileBytes
+	var retainedBaseline string
+	if err = r.store.db.QueryRow("SELECT descriptor_json FROM baselines WHERE root_id=? AND entry_id=?", "root", id).Scan(&retainedBaseline); err != nil {
+		t.Fatal(err)
+	}
 	before := CaptureMetricSnapshot()
 	network := s.Metrics()
 	handled, uploaded, err := s.tryStream(testContext, w, source, id, p02V2Acquire)
@@ -142,6 +163,10 @@ func TestStreamV2P02LargeNoopRechecksBytesAndRetainsNewerWork(t *testing.T) {
 	}
 	if network != s.Metrics() {
 		t.Fatal("no-op issued HTTP")
+	}
+	var afterBaseline string
+	if err = r.store.db.QueryRow("SELECT descriptor_json FROM baselines WHERE root_id=? AND entry_id=?", "root", id).Scan(&afterBaseline); err != nil || afterBaseline != retainedBaseline {
+		t.Fatal("fresh source proof rewrote published baseline", err)
 	}
 	var work, streams, newer int
 	if err = r.store.db.QueryRow("SELECT COUNT(*) FROM source_verification WHERE set_id=? AND destination=?", w.SetID, source.Destination).Scan(&work); err != nil {

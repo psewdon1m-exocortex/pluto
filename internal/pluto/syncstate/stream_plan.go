@@ -150,7 +150,10 @@ func (s *IsolatedHTTPSession) planStreamWithProof(ctx context.Context, w SourceW
 		}
 		// Existing equal metadata is not source proof; use guarded capture to decide
 		// NOOP/metadata-only instead of creating another stream for a health sweep.
-		if be == nil && base.SizeBytes == entry.SizeBytes && local.MTimeNS == entry.MTimeNS && base.FileIdentity == entry.FileIdentity {
+		// A reviewed remount can change the saved device identity. It does not
+		// establish content equality: large files still require a fresh guarded
+		// whole-file hash against both the trusted baseline and current remote.
+		if be == nil && base.SizeBytes == entry.SizeBytes && local.MTimeNS == entry.MTimeNS {
 			if entry.SizeBytes <= MaxFileBytes {
 				return nil
 			}
