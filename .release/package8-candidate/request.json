@@ -1,0 +1,84 @@
+{
+  "schema": "exocortex.package8.exact-candidate-draft.v1",
+  "repository": "psewdon1m-exocortex/pluto",
+  "sourceRevision": "be323940e5bad97fc761c8d0cb3750d267247f6a",
+  "version": "0.1.7",
+  "tag": "pluto-v0.1.7",
+  "branch": "refs/heads/release-promotion/package8-pluto-candidate-20261129-04",
+  "allowedMetadataDelta": [
+    ".github/workflows/package8-candidate.yml",
+    ".release/package8-candidate/request.json"
+  ],
+  "requiredCI": [
+    {
+      "id": 46211398094,
+      "head": "be323940e5bad97fc761c8d0cb3750d267247f6a",
+      "attempt": 1
+    }
+  ],
+  "assets": [
+    {
+      "name": "bootstrap.sh",
+      "bytes": 23781,
+      "sha256": "8d8658cdc44b80034b9a3bbd00efe85d1bfcb0bd9305c4ef9522611ab21d67c4"
+    },
+    {
+      "name": "pluto-linux-amd64",
+      "bytes": 14213282,
+      "sha256": "957351d1e8deb0898f3f89e261eadaa9e4f97fbf0cc3b4cbd1f728fed3ddaa45"
+    },
+    {
+      "name": "pluto-linux-arm64",
+      "bytes": 13303970,
+      "sha256": "2f4c56bf21fc7f956da229e37fe1d5df657193fd92a2b06cebbbe64becf9e53e"
+    },
+    {
+      "name": "pluto-release.json",
+      "bytes": 1321,
+      "sha256": "deff5cbef60f96a2c462af468c421deeff08e9d365c070983268ab9655d66423"
+    },
+    {
+      "name": "pluto-release.json.sig.json",
+      "bytes": 676,
+      "sha256": "1fcaf297ad2767fb2aad37c67893c532f1da16d72e50910d570e27db438f94b8"
+    },
+    {
+      "name": "pluto-runtime-notices.tar",
+      "bytes": 86528,
+      "sha256": "7323edf3d80be66f5f6b98a861476736daa2116f7883f74a0b95c0c95cd8cec0"
+    },
+    {
+      "name": "release-public.pem",
+      "bytes": 625,
+      "sha256": "2e7e2b857ceb0bf0d2488c5f1ca9c1248b38d759728e549b17545be764508b29"
+    }
+  ],
+  "scope": "Create only exact-source tag and draft prerelease, latestfalse. GITHUB_TOKEN generated tag does not dispatch recursive release builders. Upload/publication requires local exact bytes/digests and separate continuation. No stable promotion/deployment.",
+  "review": {
+    "identity": "Metadata-only exact-source draft factory; runtime bytes/DB/schema/data paths unchanged. Workflow contentswrite restricted by exact repo/ref/source/CI and no existing tag/release replacement.",
+    "product": "Metadata-only exact-source draft factory; runtime bytes/DB/schema/data paths unchanged. Workflow contentswrite restricted by exact repo/ref/source/CI and no existing tag/release replacement.",
+    "data": "Metadata-only exact-source draft factory; runtime bytes/DB/schema/data paths unchanged. Workflow contentswrite restricted by exact repo/ref/source/CI and no existing tag/release replacement.",
+    "compatibility": "Metadata-only exact-source draft factory; runtime bytes/DB/schema/data paths unchanged. Workflow contentswrite restricted by exact repo/ref/source/CI and no existing tag/release replacement.",
+    "security": "Metadata-only exact-source draft factory; runtime bytes/DB/schema/data paths unchanged. Workflow contentswrite restricted by exact repo/ref/source/CI and no existing tag/release replacement.",
+    "lifecycle": "Metadata-only exact-source draft factory; runtime bytes/DB/schema/data paths unchanged. Workflow contentswrite restricted by exact repo/ref/source/CI and no existing tag/release replacement.",
+    "resources": "Metadata-only exact-source draft factory; runtime bytes/DB/schema/data paths unchanged. Workflow contentswrite restricted by exact repo/ref/source/CI and no existing tag/release replacement."
+  },
+  "requiredSuccessfulSteps": [
+    "Run actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
+    "Restore and verify frozen package 3 source bytes",
+    "Run actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff",
+    "Run actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020",
+    "Run go install golang.org/x/vuln/cmd/govulncheck@v1.1.4 && govulncheck ./...",
+    "Check ordinary Go CI result accounting",
+    "Prepare source-bound native and ordinary CI inputs",
+    "Run ordinary Go CI with complete test accounting",
+    "Preserve ordinary Go CI evidence",
+    "Run sh -n packaging/bootstrap.sh && python3 scripts/test-known-problems-gate.py && node --test scripts/verify-release.test.mjs scripts/runtime-notices.test.mjs scripts/runtime-contract.test.mjs",
+    "Isolated bootstrap failure regression",
+    "Run python3 scripts/known-problems-gate.py --phase structure"
+  ],
+  "verifiedLocalCIArtifact": {
+    "bytes": 1393811,
+    "sha256": "a82e6e3c49ce379fd540aa32c95a278cca40a3ece9b74aad6c27252920091751"
+  }
+}
