@@ -1,0 +1,104 @@
+name: Prepare exact Pluto 0.1.8 C01 inputs
+on:
+  push:
+    branches: [ci/pluto-018-c01-inputs-20261206]
+permissions:
+  contents: read
+jobs:
+  c01-inputs:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      PLUTO_REVISION: 7c9a8b3402030fe0d43b1930a6e9339d67044152
+      SATURN_REVISION: 97bb43d8e7d7f706d52936100628d75aabfacb53
+      SATURN_IMAGE: pluto-saturn-c01:97bb43d
+      NODE_BASE: node:24-alpine@sha256:d32cdf619f63fe0471182d08996dd516c6275bb5fd31ae06e55a570bd9e1ad43
+      POSTGRES_IMAGE: postgres:18.1-alpine@sha256:aa6eb304ddb6dd26df23d05db4e5cb05af8951cda3e0dc57731b771e0ef4ab29
+      SFTP_IMAGE: atmoz/sftp:alpine@sha256:81fa92512bf8ead4849f33c1c153907b86d32d77704d1c62a9c70b4316ae9e50
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ env.PLUTO_REVISION }}
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: psewdon1m-exocortex/saturn
+          ref: ${{ env.SATURN_REVISION }}
+          path: saturn-input
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Build and independently read back the exact C01 backend
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          test "$(git rev-parse HEAD)" = "$PLUTO_REVISION"
+          test "$(git -C saturn-input rev-parse HEAD)" = "$SATURN_REVISION"
+          policy=scripts/native-fixture/bulk/backend-policy.json
+          printf '%s  %s\n' 98cdd0a29009cf1bf400561038dd918e89e7de4491c7714d429007712c626c21 "$policy" | sha256sum -c -
+          source="$RUNNER_TEMP/saturn-source"
+          output="$RUNNER_TEMP/c01-inputs"
+          mkdir -p "$source" "$output"
+          git -C saturn-input archive "$SATURN_REVISION" | tar -x -C "$source"
+          {
+            printf 'FROM %s\n' "$NODE_BASE"
+            cat <<'DOCKERFILE'
+          WORKDIR /workspace
+          ENV CI=true PNPM_HOME=/opt/pnpm
+          COPY --chown=10001:10001 . .
+          RUN corepack enable && corepack prepare pnpm@11.24.0 --activate \
+           && pnpm install --frozen-lockfile \
+           && pnpm -r --filter @saturn/api... --filter @saturn/protection... build \
+           && pnpm store prune
+          DOCKERFILE
+          } > "$RUNNER_TEMP/C01.Dockerfile"
+          docker build --platform linux/amd64 -f "$RUNNER_TEMP/C01.Dockerfile" \
+            --label "org.opencontainers.image.revision=$SATURN_REVISION" -t "$SATURN_IMAGE" "$source"
+          docker pull --platform linux/amd64 "$POSTGRES_IMAGE"
+          docker pull --platform linux/amd64 "$SFTP_IMAGE"
+          image_id() { docker image inspect --format '{{.Id}}' "$1"; }
+          saturn_id="$(image_id "$SATURN_IMAGE")"
+          pg_id="$(image_id "$POSTGRES_IMAGE")"
+          sftp_id="$(image_id "$SFTP_IMAGE")"
+          node scripts/prepare-bulk-backend-inputs.mjs --saturn-source "$source" \
+            --saturn-image "$saturn_id" --postgres-image "$pg_id" --sftp-image "$sftp_id" \
+            --output "$output/backend-inputs.json"
+          cat > "$RUNNER_TEMP/readback.cjs" <<'READBACK'
+          const assert = require('node:assert/strict');
+          const fs = require('node:fs');
+          const {createHash} = require('node:crypto');
+          const hash = bytes => createHash('sha256').update(bytes).digest('hex');
+          const manifest = JSON.parse(fs.readFileSync('/backend-inputs.json'));
+          assert.equal(manifest.policySHA256, '98cdd0a29009cf1bf400561038dd918e89e7de4491c7714d429007712c626c21');
+          assert.equal(manifest.files.length, 612);
+          assert.equal(manifest.sourceCohortSHA256, hash(JSON.stringify(manifest.files)));
+          for (const file of manifest.files) {
+            const filename = '/workspace/' + file.path;
+            const stat = fs.lstatSync(filename);
+            assert(stat.isFile() && !stat.isSymbolicLink(), file.path);
+            assert.equal(stat.size, file.bytes, file.path);
+            assert.equal(hash(fs.readFileSync(filename)), file.sha256, file.path);
+          }
+          assert(fs.existsSync('/workspace/apps/api/node_modules/vitest/vitest.mjs'));
+          assert(fs.existsSync('/workspace/scripts/sync-lifecycle.mts'));
+          console.log(JSON.stringify({status:'VERIFIED_C01_INPUTS', plutoRevision:process.env.PLUTO_REVISION,
+            saturnRevision:process.env.SATURN_REVISION, files:manifest.files.length, sourceCohortSHA256:manifest.sourceCohortSHA256,
+            policySHA256:manifest.policySHA256, images:manifest.images}));
+          READBACK
+          chmod 0644 "$RUNNER_TEMP/readback.cjs"
+          docker run --rm --network none --read-only --cap-drop ALL --memory 512m --pids-limit 32 \
+            --user "$(id -u):$(id -g)" --entrypoint node \
+            --env PLUTO_REVISION --env SATURN_REVISION \
+            -v "$output/backend-inputs.json:/backend-inputs.json:ro" \
+            -v "$RUNNER_TEMP/readback.cjs:/readback.cjs:ro" "$saturn_id" /readback.cjs | tee "$output/readback.json"
+          docker image save "$saturn_id" "$pg_id" "$sftp_id" | gzip -1 > "$output/backend-images.tar.gz"
+          (cd "$output" && sha256sum backend-inputs.json backend-images.tar.gz readback.json > SHA256SUMS)
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: pluto-018-c01-inputs-${{ github.run_id }}
+          path: ${{ runner.temp }}/c01-inputs/
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error
