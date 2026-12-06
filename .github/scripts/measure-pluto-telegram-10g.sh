@@ -41,6 +41,8 @@ cleanup() {
   local status=$?
   trap - EXIT
   kill "$sampler" 2>/dev/null || true
+  wait "$sampler" 2>/dev/null || true
+  cd "$RUNNER_TEMP"
   sample final
   {
     printf 'result_exit=%s\nreviewed_pluto_revision=%s\nscratch_revision=%s\n' "$status" "$reviewed" "$GITHUB_SHA"
@@ -57,7 +59,10 @@ cleanup() {
   fi
   wait "${engine_launch:-0}" 2>/dev/null || true
   wait "${containerd_launch:-0}" 2>/dev/null || true
-  sudo umount "$mountpoint"
+  local cleanup_status=0
+  sudo umount "$mountpoint" || cleanup_status=$?
+  printf 'cleanup_exit=%s\n' "$cleanup_status" | tee -a "$receipts/status.txt"
+  if [[ "$status" == 0 ]]; then status="$cleanup_status"; fi
   exit "$status"
 }
 trap cleanup EXIT
