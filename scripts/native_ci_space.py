@@ -116,5 +116,6 @@ def admission(project, paths, *, docker=None, selected_host=None):
     snapshot = measure(root, capacity)
     if snapshot['availableBytes'] < COMPACT_HEADROOM_BYTES:
         raise ValueError('Compact CI has less than 512 MiB workspace headroom')
-    snapshot.update(profile='compact-10gib', dockerRoot=str(engine_root), dockerEngine=engine_id)
+    snapshot.update(profile='compact-10gib', filesystemDevice=device,
+                    dockerRoot=str(engine_root), dockerEngine=engine_id)
     return {'diskGiB': snapshot['availableBytes'] / GIB, 'diskBudget': snapshot}

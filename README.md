@@ -120,7 +120,9 @@ The launcher measures the same device for build and module caches, fixture
 state, Docker layers and volumes, and qualification evidence. It needs at least
 512 MiB of remaining headroom at admission and retains a receipt containing
 the device capacity, sampled usage, stage exits, and actual native/ordinary
-test accounting. The RAM guards, fixture contents, source/image checks and
+test accounting. The retained-volume guards in native containers confirm that
+their filesystems match the admitted device and still fit the compact budget.
+The RAM guards, fixture contents, source/image checks and
 release signing workflow retain their existing requirements. Once admitted, a
 failed test run produces a failure receipt. This profile leaves the hosted
 85 GiB policy in place.

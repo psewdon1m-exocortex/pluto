@@ -9,7 +9,6 @@ import os
 from pathlib import Path
 import re
 import secrets
-import shutil
 import subprocess
 import tarfile
 import threading
@@ -58,7 +57,13 @@ def main():
     source = json.loads(Path(args.source_inputs).read_bytes())
     assert source['schema'] == 'pluto.c01-ci-source.v1'
     assert source['inputs'] == report.c01_source_inputs(PROJECT)
-    assert helper.host_available_gib() >= 12 and shutil.disk_usage(output).free >= 85 * 2**30
+    assert helper.host_available_gib() >= 12
+    paths = [output]
+    if os.environ.get('PLUTO_GO_CI_COMPACT_ROOT'):
+        paths.extend((args.source_inputs, args.test_binary, args.converter))
+    admission = helper.disk_admission(*paths, docker=args.docker, selected_host=args.docker_host)
+    if 'diskBudget' in admission:
+        save(output / 'disk-admission.json', admission)
     command = [args.docker, '--host', args.docker_host]
     receipts = []
 

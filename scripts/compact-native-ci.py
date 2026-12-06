@@ -162,6 +162,7 @@ def main():
         for test in ('test-go-ci-report.py', 'test-go-ci-dispatch.py', 'test-container-ci-accounting.py',
                      'test-worktree-source.py', 'test-native-ci-space.py'):
             run(test, [sys.executable, '-I', '-B', f'scripts/{test}'], env)
+        run('native container disk guard', ['bash', 'scripts/native-fixture/test-retained-space.sh'], env)
         run('native producer runner accounting', ['node', '--test', 'scripts/native-fixture/bulk/producer-running.test.mjs'], env)
         run('prepare native artifacts', ['bash', 'scripts/prepare-c01-ci.sh', str(paths)], env)
         env.update(read_prepared_environment(paths / 'c01.env', root, device))

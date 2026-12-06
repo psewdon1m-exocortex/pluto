@@ -147,7 +147,14 @@ def main():
     assert source['schema'] == 'pluto.c01-ci-source.v1'
     assert source['inputs'] == report.c01_source_inputs(PROJECT)
     worktree = worktree_source(PROJECT, args.workspace_source_manifest)
-    assert helper.host_available_gib() >= 17 and shutil.disk_usage(output).free >= 85 * 2**30
+    assert helper.host_available_gib() >= 17
+    paths = [output]
+    if os.environ.get('PLUTO_GO_CI_COMPACT_ROOT'):
+        paths.extend(value for value in (args.cases, args.source_inputs, args.test_binary,
+                                        args.converter, args.workspace_source_manifest) if value)
+    admission = helper.disk_admission(*paths, docker=args.docker, selected_host=args.docker_host)
+    if 'diskBudget' in admission:
+        write(output / 'disk-admission.json', admission)
     command = [args.docker, '--host', args.docker_host]
 
     def docker(*values):
@@ -227,6 +234,7 @@ def main():
               '--memory-swap', '4g', '--pids-limit', '128',
               '--tmpfs', '/runtime:rw,exec,nosuid,nodev,size=96m,mode=0755',
               '--tmpfs', '/tmp:rw,nosuid,nodev,size=96m']
+    create += helper.native_disk_env_args(admission)
     for capability in ('CHOWN', 'SETUID', 'SETGID', 'SETPCAP'):
         create += ['--cap-add', capability]
     for key, value in labels.items():

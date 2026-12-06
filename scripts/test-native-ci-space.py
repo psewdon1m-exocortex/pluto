@@ -11,6 +11,9 @@ from unittest.mock import patch
 spec = importlib.util.spec_from_file_location('native_ci_space', Path(__file__).with_name('native_ci_space.py'))
 space = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(space)
+scope_spec = importlib.util.spec_from_file_location('native_ci_producer', Path(__file__).with_name('run-c01-ci.py'))
+scope = importlib.util.module_from_spec(scope_spec)
+scope_spec.loader.exec_module(scope)
 
 
 class DiskAdmission(unittest.TestCase):
@@ -65,6 +68,14 @@ class DiskAdmission(unittest.TestCase):
     def test_compact_rejects_an_unconfined_builder(self):
         with self.assertRaisesRegex(ValueError, 'in-engine builder'):
             space.compact_docker(Path('.'), 1, 'docker', None)
+
+    @patch.dict(os.environ, {'PLUTO_GO_CI_DISK_PROFILE': 'compact-10gib'}, clear=True)
+    def test_only_host_admission_can_set_container_profile(self):
+        self.assertEqual(scope.native_disk_env_args({'diskGiB': 85}), [])
+        proof = {'diskBudget': {'profile': 'compact-10gib', 'filesystemDevice': 1793}}
+        self.assertEqual(scope.native_disk_env_args(proof),
+                         ['--env', 'PLUTO_GO_CI_DISK_PROFILE=compact-10gib',
+                          '--env', 'PLUTO_GO_CI_DISK_DEVICE=1793'])
 
 
 if __name__ == '__main__':

@@ -79,6 +79,14 @@ def disk_admission(*paths, docker=None, selected_host=None):
     return module.admission(PROJECT,paths,docker=docker,selected_host=selected_host)
 
 
+def native_disk_env_args(admission):
+    compact=admission.get('diskBudget')
+    if compact is None:
+        return []
+    return ['--env','PLUTO_GO_CI_DISK_PROFILE='+compact['profile'],
+            '--env','PLUTO_GO_CI_DISK_DEVICE='+str(compact['filesystemDevice'])]
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--case',choices=tuple(CASES.values()),default=CASE)
@@ -156,6 +164,7 @@ def main():
         volumes.append(observed)
     retained='/retained/endurance-ci-'+nonce
     create=['create','--rm','--interactive','--pull=never','--name',prefix,'--label','exocortex.ci.scope='+prefix,'--platform','linux/amd64','--network','none','--cap-drop','ALL']
+    create+=native_disk_env_args(disk)
     for capability in ('CHOWN','SETPCAP','SETUID','SETGID'):create+=['--cap-add',capability]
     create+=['--security-opt','no-new-privileges','--user','0:0','--cpus','2','--memory',str(cap_gib)+'g','--memory-swap',str(cap_gib)+'g','--pids-limit','128' if owner_case else '64','--tmpfs','/tmp:rw,nosuid,nodev,size=96m']
     def bind(file,target):return ['--mount','type=bind,source='+str(file.resolve()).replace('\\','/')+',target='+target+',readonly']
