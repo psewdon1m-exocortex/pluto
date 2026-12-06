@@ -104,6 +104,10 @@ same filesystem. Stream image transfers to avoid storing an extra archive.
 Set the daemon's `DOCKER_TMPDIR` inside the filesystem. The host OS and
 installed Go, Node and Python are runner prerequisites.
 
+The preparation script gives the two locally built public native executables
+read-only executable modes for the restricted test containers. Private fixture
+state and an externally supplied release executable keep their original modes.
+
 Run the launcher from that checkout.
 
 ```sh
