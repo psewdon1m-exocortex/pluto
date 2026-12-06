@@ -41,7 +41,8 @@ jobs:
           source="$RUNNER_TEMP/saturn-source"
           output="$RUNNER_TEMP/c01-inputs"
           mkdir -p "$source" "$output"
-          git -C saturn-input archive "$SATURN_REVISION" | tar -x -C "$source"
+          chmod 0755 "$source"
+          git -C saturn-input archive "$SATURN_REVISION" | tar -x --same-permissions -C "$source"
           {
             printf 'FROM %s\n' "$NODE_BASE"
             cat <<'DOCKERFILE'
