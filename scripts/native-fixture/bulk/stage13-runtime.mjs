@@ -312,6 +312,16 @@ export function composeCommandForEngine(command) {
   return command.map((argument) => argument.replaceAll("$$", "$"));
 }
 
+export function compactDiskEnvironment(diskBudget) {
+  if (diskBudget === undefined) return [];
+  if (diskBudget.profile !== "compact-10gib" ||
+      !Number.isSafeInteger(diskBudget.filesystemDevice) || diskBudget.filesystemDevice <= 0) {
+    throw new Error("Invalid compact disk admission");
+  }
+  return ["-e", "PLUTO_GO_CI_DISK_PROFILE=compact-10gib",
+          "-e", `PLUTO_GO_CI_DISK_DEVICE=${diskBudget.filesystemDevice}`];
+}
+
 export function offlineRegistryFixture(name) {
   // This digest is explicitly a schema/signature fixture, never a Docker image.
   return `registry.stage13.test/${name}@sha256:${createHash("sha256").update(`offline-validator-fixture:${name}`).digest("hex")}`;

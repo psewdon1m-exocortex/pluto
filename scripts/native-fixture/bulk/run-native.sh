@@ -18,7 +18,7 @@ stage /owner-input /pluto-native-owner /tmp/bulk-owner
 stage /test-input /pluto-native-metadata.test /tmp/bulk-test
 stage /cli-input /pluto-current /tmp/bulk-cli
 for root in /retained /checkpoint; do test -d "$root" && test ! -L "$root"; test "$(stat -c %u:%g "$root")" = 0:0; test -z "$(ls -A "$root")"; case "$(stat -f -c %T "$root")" in tmpfs|ramfs) exit 75;; esac; done
-test "$(df -PB1 /retained | awk 'NR==2{print $4}')" -ge 69793218560
+/bin/sh /native-retained-space.sh /retained '' /checkpoint
 chmod 1777 /retained /checkpoint
 as_fixture mkdir -m 0700 /retained/endurance-bulk-current /checkpoint/native
 as_fixture mkdir -m 0700 /retained/endurance-bulk-current/client-output
