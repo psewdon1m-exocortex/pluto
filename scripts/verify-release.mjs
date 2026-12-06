@@ -5,6 +5,7 @@ import {pathToFileURL} from 'node:url';
 import {isDeepStrictEqual} from 'node:util';
 import {noticeAsset,noticeFormat,noticeMaximum,verifyNotices} from './runtime-notices.mjs';
 import {parseUniqueJSON,validateRuntimeContract,inspectLinkedModules,verifyLinkedRuntime,verifyEmbeddedArchive,canonicalVersion,requiresContract,qualifiedToolchain} from './runtime-contract.mjs';
+import {requiresTelegram, verifyTelegramModules} from './telegram-release.mjs';
 
 export function verifyManifest(raw,envelopeBytes,pinnedKey,{version,revision,repository}) {
   if(raw.length>65536||envelopeBytes.length>4096) throw Error('Release metadata exceeds limit');
@@ -21,6 +22,16 @@ export function verifyManifest(raw,envelopeBytes,pinnedKey,{version,revision,rep
   for(const arch of ['amd64','arm64']) {
     const item=manifest.artifacts['linux-'+arch];
     if(item?.url!==repository+'/releases/download/pluto-v'+version+'/pluto-linux-'+arch||!Number.isSafeInteger(item.size)||item.size<1||item.size>64*1024*1024||!/^([a-f0-9]{64})$/.test(item.sha256)) throw Error('Release artifact rejected');
+  }
+  if (requiresTelegram(version) || manifest.telegramArtifacts !== undefined) {
+    if (Object.keys(manifest.telegramArtifacts ?? {}).length !== 2) throw Error('Telegram release artifact inventory rejected');
+    for (const arch of ['amd64', 'arm64']) {
+      const item = manifest.telegramArtifacts?.[`linux-${arch}`];
+      if (item?.url !== `${repository}/releases/download/pluto-v${version}/pluto-telegram-linux-${arch}` ||
+          !Number.isSafeInteger(item.size) || item.size < 1 || item.size > 64*1024*1024 || !/^[a-f0-9]{64}$/.test(item.sha256)) {
+        throw Error('Telegram release artifact rejected');
+      }
+    }
   }
   if(manifest.schema===2||manifest.runtimeContract!==undefined) {
     const notices=manifest.runtimeNotices,item=notices?.artifact;
@@ -81,6 +92,15 @@ export async function verifyRelease({directory,keyPath,version,revision,reposito
     'release-public.pem':16384,'bootstrap.sh':65536,
     'pluto-linux-amd64':64*1024*1024,'pluto-linux-arm64':64*1024*1024,
   };
+  if (manifest.telegramArtifacts) {
+    inventory['telegram-bootstrap.sh'] = 65536;
+    inventory['pluto-telegram-linux-amd64'] = 64*1024*1024;
+    inventory['pluto-telegram-linux-arm64'] = 64*1024*1024;
+    const telegramBootstrap = (await read('telegram-bootstrap.sh', 65536)).toString();
+    if (!bootstrap.includes('TELEGRAM_BOOTSTRAP=0') || telegramBootstrap !== bootstrap.replace('TELEGRAM_BOOTSTRAP=0', 'TELEGRAM_BOOTSTRAP=1')) {
+      throw Error('Telegram bootstrap does not match the verified release and role');
+    }
+  }
   let archive,noticeInventory;
   if(manifest.runtimeNotices){
     inventory[noticeAsset]=noticeMaximum;
@@ -109,6 +129,12 @@ export async function verifyRelease({directory,keyPath,version,revision,reposito
       verifyBytes(candidate,manifest.artifacts[name.slice('pluto-'.length)]);
       verifyLinkedRuntime(await inspectModules(path.join(directory,name),{architecture:name.slice('pluto-'.length),qualified:!!manifest.runtimeContract}),manifest,noticeInventory,name.slice('pluto-'.length));
       if(manifest.runtimeContract)verifyEmbeddedArchive(candidate,archive);
+    }
+    if (name.startsWith('pluto-telegram-linux-')) {
+      const architecture = name.slice('pluto-telegram-'.length);
+      verifyBytes(candidate, manifest.telegramArtifacts[architecture]);
+      verifyTelegramModules(await inspectModules(path.join(directory, name), {architecture, qualified: true}), noticeInventory?.linkedModules?.[architecture]);
+      verifyEmbeddedArchive(candidate, archive);
     }
     if(name===noticeAsset) {verifyBytes(candidate,manifest.runtimeNotices.artifact);verifyNotices(candidate);}
     if(mode==='published') {

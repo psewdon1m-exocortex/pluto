@@ -7,6 +7,9 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"pluto/internal/pluto/syncstate"
+	"pluto/internal/syncproto"
 )
 
 func TestIndexedConfigProtectedBeforeAnyStateOrNetwork(t *testing.T) {
@@ -80,5 +83,54 @@ func TestIndexedProfileRejectsAliasPermissionsAndRelative(t *testing.T) {
 	}
 	if e := indexedPrivateProfile("relative"); e == nil {
 		t.Fatal("relative profile admitted")
+	}
+}
+
+func TestIndexedPlanPinsProtectedProfileWithoutCreatingState(t *testing.T) {
+	dir := t.TempDir()
+	profile, state := filepath.Join(dir, "profile.json"), filepath.Join(dir, "run-state")
+	raw, err := json.Marshal(IndexedCommandConfig{
+		Schema: IndexedCommandSchema, LocalRootID: "local", MappingID: "mapping", SourceSetID: "sources",
+		Sources: []IndexedSourceConfig{{ID: "source", SelectedPath: dir, WorkingDirectory: dir}},
+		Remote: syncstate.IsolatedHTTPConfig{
+			Domain: syncstate.IsolatedHTTPContract, Origin: "https://fixture.invalid", Token: "fixture-hidden-token",
+			Binding: map[string]any{"protocol": syncproto.Protocol, "descriptor_schema": syncproto.DescriptorSchema,
+				"server_identity": "test", "root_id": "root", "server_epoch": "epoch",
+				"policy_version": "policy", "binding_version": "00000000-0000-4000-8000-000000000003"},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(profile, raw, 0600); err != nil {
+		t.Fatal(err)
+	}
+	var output bytes.Buffer
+	if err := RunIndexedCommandPlan(profile, state, &output); err != nil {
+		t.Fatalf("isolated local plan failed: %v", err)
+	}
+	var plan struct {
+		OK            bool   `json:"ok"`
+		ProfileSHA256 string `json:"profile_sha256"`
+		State         string `json:"state"`
+		Target        string `json:"target"`
+	}
+	if err := json.Unmarshal(output.Bytes(), &plan); err != nil || !plan.OK || plan.ProfileSHA256 != indexedProfileHash(raw) ||
+		plan.State != state || plan.Target != "https://fixture.invalid" || bytes.Contains(output.Bytes(), []byte("fixture-hidden-token")) {
+		t.Fatalf("unexpected local plan: %q, %v", output.String(), err)
+	}
+	if _, err := os.Stat(state); !os.IsNotExist(err) {
+		t.Fatalf("plan touched state: %v", err)
+	}
+	if err := os.WriteFile(profile, append(raw, '\n'), 0600); err != nil {
+		t.Fatal(err)
+	}
+	output.Reset()
+	err = RunPinnedIndexedCommand(t.Context(), profile, state, plan.ProfileSHA256, &output)
+	if err == nil || !bytes.Contains(output.Bytes(), []byte("differs from the reviewed SHA-256")) {
+		t.Fatalf("updated profile passed prior review: %s, %v", output.String(), err)
+	}
+	if _, err := os.Stat(state); !os.IsNotExist(err) {
+		t.Fatalf("stale profile touched state: %v", err)
 	}
 }

@@ -1,0 +1,18 @@
+[Unit]
+Description=Pluto Telegram local executor
+Requires=pluto-telegram-helper.socket
+Wants=network-online.target
+After=pluto-telegram-helper.socket network-online.target
+
+[Service]
+Type=notify
+ExecStart=/usr/local/bin/pluto-telegram helper --config /etc/pluto-telegram/helper.json
+Sockets=pluto-telegram-helper.socket
+Restart=on-failure
+RestartSec=5s
+StateDirectory=pluto-telegram-helper
+StateDirectoryMode=0700
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

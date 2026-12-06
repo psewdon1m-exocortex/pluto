@@ -110,6 +110,8 @@ jobs:
           go install golang.org/x/vuln/cmd/govulncheck@v1.1.4
           govulncheck -mode=binary dist/pluto-linux-amd64
           govulncheck -mode=binary dist/pluto-linux-arm64
+          govulncheck -mode=binary dist/pluto-telegram-linux-amd64
+          govulncheck -mode=binary dist/pluto-telegram-linux-arm64
           node scripts/verify-release.mjs dist dist/release-public.pem "${GITHUB_REF_NAME#pluto-v}" "$GITHUB_SHA" "https://github.com/$GITHUB_REPOSITORY"
           node --test scripts/verify-release.test.mjs scripts/runtime-notices.test.mjs scripts/runtime-contract.test.mjs
           echo 'TestStage3C03ActualHistoricalWriterRefusesV8: WAIVED_BY_OWNER / ARCHIVAL_INPUT_UNAVAILABLE for current acceptance. Separate archival check (pluto_archival_reader) has no result.'
@@ -124,7 +126,7 @@ jobs:
           docker run --rm --cpus 1 --memory 768m --network none
           --env PLUTO_BOOTSTRAP_FIXTURE=1 --env PLUTO_RELEASE_FIXTURE_DIR=/assets
           -v "$PWD:/source:ro" -v "$PWD/dist:/assets:ro" -w /source
-          node:24-bookworm node --test scripts/bootstrap-distribution.test.mjs
+          node:24-bookworm node --test --test-concurrency=1 scripts/bootstrap-distribution.test.mjs scripts/telegram-bootstrap.test.mjs
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: signed-pluto-release-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
@@ -171,6 +173,7 @@ jobs:
               dist/pluto-linux-amd64 dist/pluto-linux-arm64 \
               dist/pluto-release.json dist/pluto-release.json.sig.json \
               dist/release-public.pem dist/bootstrap.sh dist/pluto-runtime-notices.tar \
+              dist/pluto-telegram-linux-amd64 dist/pluto-telegram-linux-arm64 dist/telegram-bootstrap.sh \
               --verify-tag --prerelease --latest=false \
               --title "Pluto ${GITHUB_REF_NAME#pluto-v}" --generate-notes
           fi

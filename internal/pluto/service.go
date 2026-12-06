@@ -500,10 +500,15 @@ func (s *Service) Serve(ctx context.Context, socket string) error {
 		json.NewEncoder(w).Encode(map[string]any{"schema": "pluto.diagnostics.v1", "status": s.Status(), "transport": syncstate.TransportMetrics()})
 	})
 	mux.HandleFunc("GET /status", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("X-Pluto-Review-Version", s.Version)
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(s.Status())
 	})
 	mux.HandleFunc("POST /control", func(w http.ResponseWriter, r *http.Request) {
+		if version := r.Header.Get("X-Pluto-Expected-Version"); version != "" && version != s.Version {
+			http.Error(w, "reviewed Pluto service version changed", http.StatusConflict)
+			return
+		}
 		var c Control
 		decoder := json.NewDecoder(io.LimitReader(r.Body, 65537))
 		decoder.DisallowUnknownFields()

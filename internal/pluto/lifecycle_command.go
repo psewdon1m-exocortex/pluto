@@ -1,6 +1,7 @@
 package pluto
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -20,26 +21,7 @@ func RunLifecycleCommand(ctx context.Context, action, configPath, stateDir, sock
 	encode := func(value any) error { return json.NewEncoder(output).Encode(value) }
 	switch action {
 	case "pause", "resume":
-		var status Status
-		err := (Remote{LocalClient(socket), "http://localhost", ""}).json(ctx, "POST", "/control", Control{Action: "enabled", Enabled: action == "resume"}, &status)
-		if err != nil {
-			return err
-		}
-		if action == "pause" {
-			drain, stop := context.WithTimeout(ctx, 2*time.Minute)
-			defer stop()
-			for status.Running {
-				select {
-				case <-drain.Done():
-					return errors.New("pause requested; drain has not completed")
-				case <-time.After(200 * time.Millisecond):
-				}
-				if err = (Remote{LocalClient(socket), "http://localhost", ""}).json(drain, "GET", "/status", nil, &status); err != nil {
-					return err
-				}
-			}
-		}
-		return encode(status)
+		return pauseOrResume(ctx, action, socket, "", output)
 	case "inspect", "diagnostics":
 		if action == "diagnostics" {
 			var live any
@@ -271,4 +253,51 @@ func adoptionInputDigest(config Config, candidate IndexedCommandConfig) string {
 	}{config, candidate})
 	digest := sha256.Sum256(raw)
 	return hex.EncodeToString(digest[:])
+}
+
+// RunPinnedPauseOrResume fences the local control request by its reviewed
+// daemon version. Ordinary local lifecycle callers use their original path.
+func RunPinnedPauseOrResume(ctx context.Context, action, socket, expected string, output io.Writer) error {
+	if (action != "pause" && action != "resume") || expected == "" {
+		return errors.New("pause or resume requires a reviewed daemon version")
+	}
+	return pauseOrResume(ctx, action, socket, expected, output)
+}
+
+func pauseOrResume(ctx context.Context, action, socket, expected string, output io.Writer) error {
+	remote := Remote{LocalClient(socket), "http://localhost", ""}
+	var status Status
+	control := Control{Action: "enabled", Enabled: action == "resume"}
+	if expected == "" {
+		if err := remote.json(ctx, "POST", "/control", control, &status); err != nil {
+			return err
+		}
+	} else {
+		input, err := json.Marshal(control)
+		if err != nil {
+			return err
+		}
+		headers := map[string]string{"Content-Type": "application/json", "X-Pluto-Expected-Version": expected}
+		if err := remote.request(ctx, "POST", "/control", bytes.NewReader(input), int64(len(input)), headers, &status); err != nil {
+			return err
+		}
+	}
+	if action == "pause" {
+		drain, stop := context.WithTimeout(ctx, 2*time.Minute)
+		defer stop()
+		for status.Running {
+			select {
+			case <-drain.Done():
+				return errors.New("pause requested; drain has not completed")
+			case <-time.After(200 * time.Millisecond):
+			}
+			if err := remote.json(drain, "GET", "/status", nil, &status); err != nil {
+				return err
+			}
+			if expected != "" && status.Version != expected {
+				return errors.New("Pluto daemon changed while pausing")
+			}
+		}
+	}
+	return json.NewEncoder(output).Encode(status)
 }

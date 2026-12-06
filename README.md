@@ -2,9 +2,15 @@
 
 Pluto is the Linux outdoor file-backup agent for Exocortex. It runs independently of Updater and Neptune, has its own terminal UI, and appears separately in Saturn's Neptune fleet. One installation connects to one Pluto pipeline.
 
+[Telegram operator interface](docs/telegram.md) describes the separate optional bot, chat approvals, and the Sindri bridge.
+
 ## Operator workflow
 
 1. Install the generated `bootstrap.sh` from a signed Pluto release as root. It creates the `pluto` service account and enables `pluto.service`. Installer prerequisites: systemd, curl, OpenSSL and Python 3. The running agent is a single Go binary with no Python dependency.
+
+   ```sh
+   curl -fsSL https://github.com/psewdon1m-exocortex/pluto/releases/download/pluto-v0.1.8/bootstrap.sh | sudo sh
+   ```
 2. In Kernel Register, configure `services.saturn.sni`, `services.saturn.port` and `repositories.pluto.url`. Follow Kernel's existing Volt reference workflow; these resolved values must be non-secret. The repository is an HTTPS GitHub repository containing Pluto releases.
 3. In Kernel Settings → Security → Outdoor service tokens, create a token for this installation. Copy the one-time value into `sudo pluto tui` along with Kernel's HTTPS URL.
 4. In TUI, open **Files and folders → Add files or folders** and enter only the new absolute paths, one per line; an empty line saves the additions. Existing sources are preserved and duplicates are ignored. An empty addition cancels. **Remove a source** removes only the selected entry from future copying, including a path that no longer exists; stored backups are kept. Removing the last source disables copying. Source changes are blocked while a copy is running: disable copying and wait for it to stop first. Set the interval (60 seconds to one year); the default is 24 hours. The `pluto` Unix account needs read access to these sources and traversal access to their parent directories. Grant only the required file permissions or ACLs.

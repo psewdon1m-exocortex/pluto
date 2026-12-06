@@ -4,12 +4,23 @@ set -eu
 REPOSITORY='@REPOSITORY@'
 VERSION='@VERSION@'
 PUBLIC_KEY='@PUBLIC_KEY@'
+TELEGRAM_BOOTSTRAP=0
+ROLE=pluto
+case "$TELEGRAM_BOOTSTRAP:$#:${1-}" in
+  0:0:) ;;
+  0:1:--with-telegram-executor) ROLE=both ;;
+  0:1:--telegram-executor-only) ROLE=executor ;;
+  1:0:) ROLE=backend ;;
+  *) echo 'Invalid bootstrap arguments.' >&2; exit 2 ;;
+esac
 [ "$(id -u)" -eq 0 ] || { echo 'Run this bootstrap with sudo.' >&2; exit 1; }
 [ "$(uname -s)" = Linux ] || { echo 'Pluto supports Linux only.' >&2; exit 1; }
 case "$(uname -m)" in x86_64) ARCH=amd64;; aarch64|arm64) ARCH=arm64;; *) echo 'Unsupported architecture.' >&2; exit 1;; esac
 case "$REPOSITORY$VERSION$PUBLIC_KEY" in *@*) echo 'Use the generated bootstrap from a signed Pluto release.' >&2; exit 1;; esac
 for command in curl openssl python3 systemctl useradd install timeout; do command -v "$command" >/dev/null || { echo "Required installer command: $command" >&2; exit 1; }; done
-if [ -e /usr/local/bin/pluto ] || [ -L /usr/local/bin/pluto ] || [ -e /usr/local/bin/pluto.notices ] || [ -L /usr/local/bin/pluto.notices ] || [ -e /etc/systemd/system/pluto.service ]; then echo 'Pluto is already installed. Use sudo pluto update with the compatible signed release. Do not delete existing configuration/state.' >&2; exit 1; fi
+if [ "$ROLE" = pluto ] || [ "$ROLE" = both ]; then
+  if [ -e /usr/local/bin/pluto ] || [ -L /usr/local/bin/pluto ] || [ -e /usr/local/bin/pluto.notices ] || [ -L /usr/local/bin/pluto.notices ] || [ -e /etc/systemd/system/pluto.service ]; then echo 'Pluto is already installed. Use sudo pluto update with the compatible signed release. Do not delete existing configuration/state.' >&2; exit 1; fi
+fi
 WORK=$(mktemp -d)
 INSTALLING=0
 cleanup() {
@@ -65,13 +76,19 @@ assert envelope['key_id'] == hashlib.sha256((work / 'public.der').read_bytes()).
 (work / 'signature.bin').write_bytes(base64.b64decode(envelope['signature'], validate=True))
 PY
 openssl dgst -sha256 -verify "$WORK/public.pem" -signature "$WORK/signature.bin" -sigopt rsa_padding_mode:pss -sigopt rsa_pss_saltlen:32 "$WORK/manifest.json"
-python3 - "$WORK" "$ARCH" "$BASE" "$VERSION" <<'PY'
+python3 - "$WORK" "$ARCH" "$BASE" "$VERSION" "$ROLE" <<'PY'
 import json, pathlib, re, sys
 @CONTRACT_VERIFIER@
-work, arch, base, version = sys.argv[1:]
+work, arch, base, version, role = sys.argv[1:]
 manifest = unique_release_json(pathlib.Path(work, 'manifest.json').read_bytes())
 assert manifest['schema'] in [1, 2] and manifest['version'] == version
 contract = validate_runtime_contract(manifest)
+if role != 'pluto':
+    assert contract, 'The Telegram component requires a runtime contract'
+    item = manifest['telegramArtifacts']['linux-' + arch]
+    assert item['url'] == base + '/pluto-telegram-linux-' + arch
+    assert re.fullmatch('[a-f0-9]{64}', item['sha256']) and type(item['size']) is int and 0 < item['size'] <= 64 * 1024 * 1024
+    pathlib.Path(work, 'telegram.url').write_text(item['url'])
 item = manifest['artifacts']['linux-' + arch]
 assert item['url'] == base + '/pluto-linux-' + arch
 assert re.fullmatch('[a-f0-9]{64}', item['sha256']) and type(item['size']) is int and 0 < item['size'] <= 64 * 1024 * 1024
@@ -86,6 +103,58 @@ if manifest['schema'] == 2 or contract:
 else:
     assert 'runtimeNotices' not in manifest
 PY
+install_telegram_component() {
+@TELEGRAM_INSTALLER@
+}
+install_trust() {
+  install -d -m 0755 /etc/exocortex/release-trust
+  python3 - "$WORK/public.pem" <<'PY'
+import os, pathlib, sys
+target = '/etc/exocortex/release-trust/pluto.pem'
+key = pathlib.Path(sys.argv[1]).read_bytes()
+try:
+    fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o644)
+except FileExistsError:
+    fd = os.open(target, os.O_RDONLY | os.O_NOFOLLOW)
+    with os.fdopen(fd, 'rb') as existing:
+        assert existing.read() == key, 'Installed Pluto trust root differs; an explicit key migration is required'
+else:
+    with os.fdopen(fd, 'wb') as installed:
+        installed.write(key); installed.flush(); os.fsync(installed.fileno())
+    directory = os.open(os.path.dirname(target), os.O_RDONLY | os.O_DIRECTORY)
+    try: os.fsync(directory)
+    finally: os.close(directory)
+PY
+}
+if [ "$ROLE" != pluto ]; then
+  download "$(cat "$WORK/telegram.url")" "$WORK/pluto-telegram" 67108864
+  python3 - "$WORK" "$ARCH" <<'PY'
+@CONTRACT_VERIFIER@
+import hashlib, pathlib, sys
+work, arch = pathlib.Path(sys.argv[1]), sys.argv[2]
+manifest = unique_release_json((work / 'manifest.json').read_bytes())
+item = manifest['telegramArtifacts']['linux-' + arch]
+binary = work / 'pluto-telegram'
+content = binary.read_bytes()
+assert len(content) == item['size'] and hashlib.sha256(content).hexdigest() == item['sha256']
+binary.chmod(0o755)
+assert bounded_candidate_command(binary, ['--version'], 1024).decode('ascii').strip() == manifest['version']
+raw = bounded_candidate_command(binary, ['licenses', '--archive'], 2 * 1024 * 1024)
+item = manifest['runtimeContract']['embedded']
+assert len(raw) == item['size'] and hashlib.sha256(raw).hexdigest() == item['sha256']
+PY
+  if [ "$ROLE" = backend ] || [ "$ROLE" = executor ]; then
+    if [ "$ROLE" = executor ]; then
+      if [ ! -x /usr/local/bin/pluto ] || [ "$(timeout 5 /usr/local/bin/pluto --version)" != "$VERSION" ]; then
+        echo "Install or update Pluto to $VERSION before installing its Telegram executor." >&2
+        exit 1
+      fi
+    fi
+    install_trust
+    install_telegram_component
+    exit 0
+  fi
+fi
 download "$(cat "$WORK/download.url")" "$WORK/pluto" 67108864
 python3 - "$WORK" "$ARCH" <<'PY'
 import hashlib, json, pathlib, sys
@@ -122,24 +191,7 @@ if validate_runtime_contract(manifest):
     assert len(raw) == item['size'] and hashlib.sha256(raw).hexdigest() == item['sha256']
     assert raw == (work / 'notices.tar').read_bytes(), 'Embedded and external archives differ'
 PY
-install -d -m 0755 /etc/exocortex/release-trust
-python3 - "$WORK/public.pem" <<'PY'
-import os, pathlib, sys
-target = '/etc/exocortex/release-trust/pluto.pem'
-key = pathlib.Path(sys.argv[1]).read_bytes()
-try:
-    fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o644)
-except FileExistsError:
-    fd = os.open(target, os.O_RDONLY | os.O_NOFOLLOW)
-    with os.fdopen(fd, 'rb') as existing:
-        assert existing.read() == key, 'Installed Pluto trust root differs; an explicit key migration is required'
-else:
-    with os.fdopen(fd, 'wb') as installed:
-        installed.write(key); installed.flush(); os.fsync(installed.fileno())
-    directory = os.open(os.path.dirname(target), os.O_RDONLY | os.O_DIRECTORY)
-    try: os.fsync(directory)
-    finally: os.close(directory)
-PY
+install_trust
 id pluto >/dev/null 2>&1 || useradd --system --home-dir /var/lib/pluto --shell /usr/sbin/nologin pluto
 install -d -o pluto -g pluto -m 0700 /etc/pluto /var/lib/pluto
 INSTALLING=1
@@ -188,3 +240,6 @@ else: raise SystemExit('Installed Pluto failed its health/version check')
 PY
 INSTALLING=0
 echo 'Pluto installed. Run sudo pluto tui to configure it. Copying is disabled initially.'
+if [ "$ROLE" = both ]; then
+  install_telegram_component
+fi

@@ -1,0 +1,12 @@
+[Unit]
+Description=Pluto Telegram local executor socket
+
+[Socket]
+ListenStream=/run/pluto-telegram-helper.sock
+SocketUser=root
+SocketGroup=pluto-telegram
+SocketMode=0660
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target

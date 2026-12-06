@@ -16,6 +16,7 @@ import (
 
 	"pluto/internal/pluto/syncstate"
 	"pluto/internal/syncproto"
+	"pluto/internal/telegram"
 )
 
 type sourceRecoveryFixture struct {
@@ -168,6 +169,21 @@ func TestSourceRecoveryReviewedPlanPreservesSourceAuthorityAndGap(t *testing.T) 
 	}
 	if !receipt.FullGuardedScanRequired || receipt.Incarnation != plan.Source.Incarnation+1 || receipt.PlanDigest != plan.Digest {
 		t.Fatal(receipt)
+	}
+	bridge, err := telegram.NewNative(telegram.NativeConfig{
+		PlutoBinary: "/bin/true", PlutoConfig: f.config, PlutoState: f.state, PlutoSocket: filepath.Join(f.state, "control.sock"),
+		SindriBinary: filepath.Join(f.state, "sindri"), SecretsDir: f.state, ProfilesDir: f.state,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	values, err := json.Marshal(map[string]string{"plan_digest": plan.Digest, "source_id": receipt.SourceID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	observed := bridge.Observe(t.Context(), telegram.Request{Action: "pluto.source-recover-apply", Inputs: values})
+	if observed == nil || !observed.Matches || observed.JournalAt == nil || !strings.Contains(observed.Current, receipt.SourceID) {
+		t.Fatalf("Telegram could not recognize the recovery receipt Pluto wrote: %+v", observed)
 	}
 	backup, err := os.ReadFile(filepath.Join(f.state, "indexed", "sync-state-backups", receipt.Backup.Filename))
 	if err != nil {

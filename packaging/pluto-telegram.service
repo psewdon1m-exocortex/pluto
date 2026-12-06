@@ -1,0 +1,23 @@
+[Unit]
+Description=Pluto Telegram operator interface
+Wants=network-online.target
+After=network-online.target pluto-telegram-helper.socket
+
+[Service]
+Type=simple
+User=pluto-telegram
+Group=pluto-telegram
+ExecStart=/usr/local/bin/pluto-telegram bot --config /etc/pluto-telegram/bot.json
+Restart=on-failure
+RestartSec=5s
+StateDirectory=pluto-telegram
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+
+[Install]
+WantedBy=multi-user.target

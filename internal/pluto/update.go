@@ -223,6 +223,18 @@ func checkNewerRelease(ctx context.Context, repository, publicKey, installed str
 }
 
 func Update(ctx context.Context, repository, publicKey, socket string) error {
+	return installUpdate(ctx, repository, publicKey, socket, "", "")
+}
+
+func UpdatePinned(ctx context.Context, repository, publicKey, socket, expectedVersion, expectedSHA256 string) error {
+	digest, err := hex.DecodeString(expectedSHA256)
+	if !releaseVersion.MatchString(expectedVersion) || err != nil || len(digest) != sha256.Size {
+		return errors.New("a reviewed update version and SHA-256 are required")
+	}
+	return installUpdate(ctx, repository, publicKey, socket, expectedVersion, strings.ToLower(expectedSHA256))
+}
+
+func installUpdate(ctx context.Context, repository, publicKey, socket, expectedVersion, expectedSHA256 string) error {
 	if runtime.GOOS != "linux" || os.Geteuid() != 0 {
 		return errors.New("install updates with sudo pluto tui or sudo pluto update")
 	}
@@ -262,6 +274,9 @@ func Update(ctx context.Context, repository, publicKey, socket string) error {
 	a, ok := release.Artifacts["linux-"+runtime.GOARCH]
 	if !ok {
 		return errors.New("this Linux architecture is unsupported")
+	}
+	if expectedVersion != "" && (release.Version != expectedVersion || a.SHA256 != expectedSHA256) {
+		return errors.New("verified Pluto update differs from the reviewed version or SHA-256")
 	}
 	binary, err := fetchRelease(ctx, releaseClient(), a.URL, a.Size)
 	if err != nil {
