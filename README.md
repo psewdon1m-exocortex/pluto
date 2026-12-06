@@ -94,19 +94,24 @@ Both workflows prepare the native artifacts through `scripts/prepare-c01-ci.sh`;
 
 The experimental local compact launcher mirrors the `quality` job in
 `verify.yml`, including all required native and ordinary tests. A successful
-compact run measures disk use for that job. Telegram distribution and release verification and signing
-run in their separate workflows. Use an ext4 or XFS block device capped at
-10 GiB. Put the clean Pluto
-checkout and an empty dedicated Linux Docker daemon on that filesystem, with
+compact run measures disk use for that job. Telegram distribution and release
+verification and signing run in their separate workflows. Use an ext4 or XFS
+block device capped at 10 GiB. Put the clean Pluto checkout and an empty
+dedicated Linux Docker daemon on that filesystem, with
 its Unix socket and classic `overlay2` data root there. Preload the existing
 qualified OCI inputs into that daemon and place the backend manifest on the
 same filesystem. Stream image transfers to avoid storing an extra archive.
 Set the daemon's `DOCKER_TMPDIR` inside the filesystem. The host OS and
 installed Go, Node and Python are runner prerequisites.
 
-Run `python3 -I -B scripts/compact-native-ci.py --filesystem /absolute/ci-mount
---docker-socket /absolute/ci-mount/docker.sock
---backend-inputs /absolute/ci-mount/backend-inputs.json` from that checkout.
+Run the launcher from that checkout.
+
+```sh
+python3 -I -B scripts/compact-native-ci.py --filesystem /absolute/ci-mount \
+  --docker-socket /absolute/ci-mount/docker.sock \
+  --backend-inputs /absolute/ci-mount/backend-inputs.json
+```
+
 The launcher measures the same device for build and module caches, fixture
 state, Docker layers and volumes, and qualification evidence. It needs at least
 512 MiB of remaining headroom at admission and retains a receipt containing
