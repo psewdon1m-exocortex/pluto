@@ -73,6 +73,12 @@ def host_available_gib():
     return int(match[1])/2**20
 
 
+def disk_admission(*paths, docker=None, selected_host=None):
+    spec=importlib.util.spec_from_file_location('pluto_native_ci_space',PROJECT/'scripts/native_ci_space.py')
+    module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+    return module.admission(PROJECT,paths,docker=docker,selected_host=selected_host)
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--case',choices=tuple(CASES.values()),default=CASE)
@@ -126,12 +132,16 @@ def main():
     if sorted(running)!=sorted(args.allow_running_id):raise ValueError('running workload differs from explicit admission inventory')
     image=json.loads(docker('image','inspect',args.image))[0]
     if image['Id']!=args.image or image['Os']!='linux' or image['Architecture']!='amd64':raise ValueError('qualified Linux amd64 runtime image required')
-    ram=host_available_gib();disk=shutil.disk_usage(output).free/2**30
+    ram=host_available_gib()
     minimum_ram=17 if owner_case else 11
-    if ram<minimum_ram or disk<85:raise ValueError('Native admission requires free reserve plus container cap/margin and85GiB free disk')
+    if ram<minimum_ram:raise ValueError('Native admission requires free RAM reserve plus container cap/margin')
+    paths=[output]
+    if os.environ.get('PLUTO_GO_CI_COMPACT_ROOT'):
+        paths.extend((args.source_inputs,args.test_binary,args.cli,args.owner,args.converter))
+    disk=disk_admission(*paths,docker=args.docker,selected_host=args.docker_host)
     vm=float(docker('run','--rm','--pull=never','--network','none','--read-only','--user','10001:10001','--cap-drop','ALL','--security-opt','no-new-privileges','--cpus','1','--memory','128m','--memory-swap','128m','--pids-limit','32',args.image,'python3','-I','-B','-c',"from pathlib import Path;print(int(next(line.split()[1] for line in Path('/proc/meminfo').read_text().splitlines() if line.startswith('MemAvailable:')))/1048576)"))
     if vm<minimum_ram:raise ValueError('Docker VM free RAM below scoped admission')
-    publish(output/'admission.json',dict(hostRamGiB=ram,vmAvailableGiB=vm,diskGiB=disk,reserveRamGiB=8,containerCapGiB=cap_gib,allowedRunning=running))
+    publish(output/'admission.json',dict(hostRamGiB=ram,vmAvailableGiB=vm,reserveRamGiB=8,containerCapGiB=cap_gib,allowedRunning=running,**disk))
     nonce=secrets.token_hex(8);prefix='pluto-native-'+label+'-ci-'+nonce
     labels={'exocortex.ci.scope':prefix,'exocortex.ci.case':case}
     volumes=[]

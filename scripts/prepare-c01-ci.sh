@@ -10,15 +10,19 @@ bulk_inputs="${PLUTO_GO_CI_BULK_INPUTS:?absolute immutable backend-inputs manife
 [[ "$artifacts" = /* && ! -e "$artifacts" ]]
 mkdir -m 700 -- "$artifacts"
 [[ "$(go env GOVERSION)" = go1.26.11 ]]
-python3 -I -B - "$project" "$artifacts" <<'C01_BUILD_ADMISSION'
-import importlib.util,json,shutil,sys
+python3 -I -B - "$project" "$artifacts" "$bulk_inputs" "$release_cli" <<'C01_BUILD_ADMISSION'
+import importlib.util,os,sys
 from pathlib import Path
 project=Path(sys.argv[1]);artifacts=Path(sys.argv[2])
 spec=importlib.util.spec_from_file_location('c01_build_capacity',project/'scripts/run-c01-ci.py')
 module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
-ram=module.host_available_gib();disk=shutil.disk_usage(artifacts).free/2**30
-if ram<14 or disk<85:raise SystemExit('C01 build admission requires14GiB free host RAM and85GiB free disk;8GiB RAM reserve is mandatory')
-module.publish(artifacts/'build-admission.json',dict(hostRamGiB=ram,diskGiB=disk,reserveRamGiB=8,buildForecastAndMarginGiB=6))
+ram=module.host_available_gib()
+if ram<14:raise SystemExit('C01 build admission requires 14 GiB free host RAM; the 8 GiB RAM reserve is mandatory')
+paths=[artifacts]
+if os.environ.get('PLUTO_GO_CI_COMPACT_ROOT'):
+ paths.extend(Path(value) for value in sys.argv[3:] if value)
+disk=module.disk_admission(*paths,docker=os.environ.get('PLUTO_GO_CI_DOCKER'))
+module.publish(artifacts/'build-admission.json',dict(hostRamGiB=ram,reserveRamGiB=8,buildForecastAndMarginGiB=6,**disk))
 C01_BUILD_ADMISSION
 export GOMAXPROCS=2 GOMEMLIMIT=1GiB
 python3 -I -B scripts/run-c01-ci.py --record-source "$artifacts/source-inputs.json"

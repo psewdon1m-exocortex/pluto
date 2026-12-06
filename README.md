@@ -92,6 +92,28 @@ The reporter also accepts the fixed C01 test from a separate native scope with `
 
 Both workflows prepare the native artifacts through `scripts/prepare-c01-ci.sh`; the release workflow uses the actual signed candidate CLI. The helper requires `PLUTO_GO_CI_BULK_INPUTS` to name an absolute regular backend-input manifest, records Go/module/embed inputs before the builds, builds the native owner, root test ELF and standard Go converter with Go 1.26.11, and prepares the Docker runtime from pinned Go/Python base digests. Preparation requires 14 GiB free host RAM and 85 GiB free disk. The first three native producers require 11 GiB free host and Docker VM RAM; bulk requires 17 GiB on both and 85 GiB free disk. These thresholds include the mandatory 8 GiB RAM reserve. Node 24, Python 3, OpenSSH `ssh-keygen`, a local Docker socket/named pipe and the exact preloaded Linux amd64 images are required. Bulk services share an owned loopback network namespace, publish no host ports and admit only explicitly listed existing workloads. The release job lists its PostgreSQL service CID. Select a sufficiently provisioned runner with `PLUTO_NATIVE_CI_RUNNER`; resource thresholds are not reduced automatically.
 
+An experimental local qualification verifies whether the same required native
+and ordinary CI can complete on a dedicated filesystem with a 10 GiB hard
+capacity. Use an ext4 or XFS block device capped at 10 GiB. Put the clean Pluto
+checkout and an empty dedicated Linux Docker daemon on that filesystem, with
+its Unix socket and classic `overlay2` data root there. Preload the existing
+qualified OCI inputs into that daemon and place the backend manifest on the
+same filesystem. Stream image transfers to avoid storing an extra archive.
+Set the daemon's `DOCKER_TMPDIR` inside the filesystem. The host OS and
+installed Go, Node and Python are runner prerequisites.
+
+Run `python3 -I -B scripts/compact-native-ci.py --filesystem /absolute/ci-mount
+--docker-socket /absolute/ci-mount/docker.sock
+--backend-inputs /absolute/ci-mount/backend-inputs.json` from that checkout.
+The launcher measures the same device for build and module caches, fixture
+state, Docker layers and volumes, and qualification evidence. It needs at least
+512 MiB of remaining headroom at admission and retains a receipt containing
+the device capacity, sampled usage, stage exits, and actual native/ordinary
+test accounting. The RAM guards, fixture contents, source/image checks and
+release signing workflow retain their existing requirements. Once admitted, a
+failed test run produces a failure receipt. This profile leaves the hosted
+85 GiB policy in place.
+
 Prepare the bulk backend manifest from the reviewed candidate Saturn source with `node scripts/prepare-bulk-backend-inputs.mjs --saturn-source /absolute/candidate/saturn --saturn-image sha256:<exact-image-id> --postgres-image sha256:<exact-image-id> --sftp-image sha256:<exact-image-id> --output /absolute/backend-inputs.json`. The policy fixes 602 source paths, including all 117 up/down migration pairs. The preparer records bytes and SHA-256; the producer must independently match all 602 files in the exact immutable backend image before starting its fixture. Backend images and dependencies must already exist locally; this command does not build, pull, sign or publish them. Configure `PLUTO_GO_CI_BULK_INPUTS` as a repository variable pointing to that runner-provisioned manifest for the remote workflows.
 
 For local use, export `PLUTO_GO_CI_BULK_INPUTS=/absolute/backend-inputs.json`, run `bash scripts/prepare-c01-ci.sh /absolute/fresh/artifact-directory`, pass the resulting `c01.env` values through the process environment, and invoke `bash scripts/run-go-ci.sh`. The public producer `scripts/run-c01-ci.py` accepts explicit prebuilt artifact paths, an immutable runtime image ID and `--case` for C01, proxy or route. The fourth case uses `node scripts/run-bulk-ci.mjs` with the same artifact options plus `--backend-inputs`; `--private-base` optionally selects a retained private directory outside the uploadable output. The original preparation environment names remain compatible. `python3 -I -B scripts/go-ci.py --native-preflight-only` actually prepares and validates all four scopes but explicitly reports ordinary runtime `NOT_RUN` and full ordinary CI false. `check-go-ci.py --native-shards /absolute/scopes.json --validate-native-shards` validates already completed native receipts with the same limited claim. Full reporting additionally requires actual ordinary events and both exits. Genuine predecessor executables, signed release fixtures and isolated inputs for all other required cases remain mandatory.
