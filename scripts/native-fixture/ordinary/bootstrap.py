@@ -6,6 +6,7 @@ from pathlib import Path
 import shutil
 import socket
 import stat
+import subprocess
 
 
 spec = json.loads(Path('/input.json').read_bytes())
@@ -28,7 +29,7 @@ for top, names in [('/retained', ['inputs', 'evidence']), ('/backups', ['store']
     root = Path(top)
     assert root.is_dir() and not root.is_symlink() and not list(root.iterdir())
     assert root.stat().st_uid == root.stat().st_gid == 0
-    assert shutil.disk_usage(root).free >= 65 * 2**30
+    subprocess.run(['/bin/sh', '/native-retained-space.sh', str(root), ''], check=True)
     for name in names:
         directory = root / name
         directory.mkdir(mode=0o700)

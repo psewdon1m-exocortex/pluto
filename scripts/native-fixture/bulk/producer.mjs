@@ -7,7 +7,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import {createHash,randomBytes} from 'node:crypto';
-import {createIsolation,OwnedDocker} from './stage13-runtime.mjs';
+import {compactDiskEnvironment,createIsolation,OwnedDocker} from './stage13-runtime.mjs';
 
 export function assertOnlyRunningContainerIds(output,expected){
   const ids=output.trim().split(/\r?\n/).filter(Boolean);
@@ -85,6 +85,7 @@ try{
     ...common,'--network','none','--pull=never','--platform','linux/amd64',
     '--memory','2048m','--memory-swap=2048m','--cpus','2','--tmpfs','/tmp:rw,nosuid,nodev,size=96m',
     ...['SETGID','SETPCAP','SETUID'].flatMap(cap=>['--cap-add',cap]),'--user','0:0',
+    ...compactDiskEnvironment(spec.diskBudget),
     ...nativeMounts.flatMap(([source,target,mode])=>['-v',bind(source,target,mode)]),
     '--entrypoint','/bin/sh',owner.image(spec.goImage),'/bulk-entry.sh',
     spec.pins.nativeOwner.sha256,spec.pins.nativeTest.sha256,spec.pins.nativeCli.sha256,spec.id,'native-bulk-ci'];

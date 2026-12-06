@@ -1,4 +1,5 @@
 FROM golang@sha256:957952ae74dc010608717144399a59a2c6e82ea03d63be1c7ff6577c5a135f93 AS qualified_go
 FROM python@sha256:3856e3e7bf4d0ba061501a84ed2eb0d429663307c0f54f191dc4de03c7081c3e
 COPY --from=qualified_go /usr/local/go /usr/local/go
+COPY retained-space.sh /native-retained-space.sh
 ENV PATH="/usr/local/go/bin:${PATH}"

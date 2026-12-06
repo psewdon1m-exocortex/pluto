@@ -9,8 +9,7 @@ stage /owner-input /pluto-native-owner /tmp/owner-ci-owner
 stage /test-input /pluto-native-metadata.test /tmp/owner-ci-test
 stage /cli-input /pluto-current /tmp/owner-ci-cli
 test -d /retained && test ! -L /retained && test "$(stat -c %u:%g /retained)" = 0:0 && test -z "$(ls -A /retained)"
-case "$(stat -f -c %T /retained)" in tmpfs|ramfs) exit 75;; esac
-test "$(df -PB1 /retained | awk 'NR==2{print $4}')" -ge 69793218560
+/bin/sh /native-retained-space.sh /retained ''
 chmod 1777 /retained
 as_fixture mkdir -m 0700 "$retained_root"
 chmod 0755 /retained

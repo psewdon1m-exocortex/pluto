@@ -41,12 +41,7 @@ test -d /retained
 test ! -L /retained
 test "$(stat -c %u:%g /retained)" = "0:0"
 test -z "$(ls -A /retained)"
-filesystem="$(stat -f -c %T /retained)"
-case "$filesystem" in tmpfs|ramfs) exit 75 ;; esac
-available="$(df -PB1 /retained | awk 'NR == 2 { print $4 }')"
-case "$available" in ""|*[!0-9]*) exit 75 ;; esac
-printf 'NATIVE_NETWORK_DISK_FILESYSTEM=%s\nNATIVE_NETWORK_DISK_FREE_BYTES=%s\n' "$filesystem" "$available"
-test "$available" -ge 69793218560 || exit 75
+/bin/sh /native-retained-space.sh /retained NATIVE_NETWORK "$checkpoint_root"
 chmod 1777 /retained
 as_fixture mkdir -m 0700 "$retained_root"
 chmod 0755 /retained
