@@ -41,6 +41,8 @@ cleanup() {
     printf 'saturn_revision=%s\npluto_revision=%s\n' "$saturn_revision" "$GITHUB_SHA"
     printf 'c01=%s\n' "$(cat "$receipts/c01-status.txt" 2>/dev/null || echo NOT_RUN)"
     printf 'prepared=%s\n' "$(cat "$receipts/prepared-status.txt" 2>/dev/null || echo NOT_RUN)"
+    printf 'proxy=%s\n' "$(cat "$receipts/proxy-status.txt" 2>/dev/null || echo NOT_RUN)"
+    printf 'route=%s\n' "$(cat "$receipts/route-status.txt" 2>/dev/null || echo NOT_RUN)"
     printf 'native_bulk=NOT_RUN\nordinary_tests=NOT_RUN\nproduction=NOT_RUN\n'
     awk '$4>max{max=$4} END{printf "peak_sampled_filesystem_used_bytes=%.0f\n",max}' "$receipts/filesystem.tsv"
   } | tee "$receipts/status.txt"

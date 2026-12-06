@@ -9,7 +9,7 @@ permissions:
 
 jobs:
   measure:
-    name: Capped Linux fixture and native C01
+    name: Capped Linux fixture and four native scopes
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -19,7 +19,7 @@ jobs:
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
         with:
           node-version: "24"
-      - name: Build the exact fixture and run genuine native C01
+      - name: Build the exact fixture and run genuine native scopes
         run: bash .github/scripts/measure-pluto-fixture-10g.sh
       - name: Preserve capped fixture receipts
         if: always()
