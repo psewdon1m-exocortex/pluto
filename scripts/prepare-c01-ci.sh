@@ -27,6 +27,8 @@ C01_BUILD_ADMISSION
 export GOMAXPROCS=2 GOMEMLIMIT=1GiB
 python3 -I -B scripts/run-c01-ci.py --record-source "$artifacts/source-inputs.json"
 go build -trimpath -p=2 -o "$artifacts/pluto-native-owner" ./internal/testsupport/cmd/pluto-native-owner
+# The native container mounts this public test helper read-only without DAC-override capability.
+chmod 0555 -- "$artifacts/pluto-native-owner"
 go test -race -p=2 -c -o "$artifacts/pluto.test" ./internal/pluto
 go test -race -p=2 -c -o "$artifacts/syncstate.test" ./internal/pluto/syncstate
 go test -race -p=2 -c -o "$artifacts/network.test" ./internal/network
@@ -50,6 +52,7 @@ CGO_ENABLED=0 go build -trimpath -p=2 -o "$artifacts/test2json" cmd/test2json
 chmod 0555 -- "$artifacts/test2json"
 if [[ -z "$release_cli" ]]; then
   CGO_ENABLED=0 go build -trimpath -p=2 -o "$artifacts/pluto-ci" ./cmd/pluto
+  chmod 0555 -- "$artifacts/pluto-ci"
   release_cli="$artifacts/pluto-ci"
 fi
 [[ "$release_cli" = /* && -f "$release_cli" ]]
