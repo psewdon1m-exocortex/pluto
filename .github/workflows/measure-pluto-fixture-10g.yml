@@ -1,0 +1,31 @@
+name: Pluto fixture measurement (10 GiB)
+
+on:
+  push:
+    branches: [ci/pluto-fixture-10g-20261206]
+
+permissions:
+  contents: read
+
+jobs:
+  measure:
+    name: Capped Linux fixture provision only
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: "24"
+      - name: Build and measure the exact fixture
+        run: bash .github/scripts/measure-pluto-fixture-10g.sh
+      - name: Preserve capped fixture receipts
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: pluto-fixture-10g-${{ github.run_id }}
+          path: ${{ runner.temp }}/pluto-fixture-10g-receipts
+          if-no-files-found: error
+          retention-days: 14
