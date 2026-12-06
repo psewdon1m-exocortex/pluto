@@ -152,12 +152,15 @@ def main():
             raise ValueError(f'{label} failed with exit {exit_code}')
 
     receipt = {'schema': 'pluto.compact-local-ci.v1', 'revision': revision,
+               'workflowJob': '.github/workflows/verify.yml:quality',
+               'separateJobs': ['.github/workflows/verify.yml:telegram-distribution', '.github/workflows/release.yml'],
                'status': 'FAIL_OR_NOT_RUN', 'admission': admission['diskBudget']}
     observer.start()
     try:
         run('install pinned vulnerability checker', ['go', 'install', 'golang.org/x/vuln/cmd/govulncheck@v1.1.4'], env)
         run('Go vulnerability audit', [str(Path(env['GOBIN']) / 'govulncheck'), './...'], env)
-        for test in ('test-go-ci-report.py', 'test-go-ci-dispatch.py', 'test-container-ci-accounting.py', 'test-worktree-source.py'):
+        for test in ('test-go-ci-report.py', 'test-go-ci-dispatch.py', 'test-container-ci-accounting.py',
+                     'test-worktree-source.py', 'test-native-ci-space.py'):
             run(test, [sys.executable, '-I', '-B', f'scripts/{test}'], env)
         run('native producer runner accounting', ['node', '--test', 'scripts/native-fixture/bulk/producer-running.test.mjs'], env)
         run('prepare native artifacts', ['bash', 'scripts/prepare-c01-ci.sh', str(paths)], env)

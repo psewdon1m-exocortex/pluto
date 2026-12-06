@@ -92,9 +92,11 @@ The reporter also accepts the fixed C01 test from a separate native scope with `
 
 Both workflows prepare the native artifacts through `scripts/prepare-c01-ci.sh`; the release workflow uses the actual signed candidate CLI. The helper requires `PLUTO_GO_CI_BULK_INPUTS` to name an absolute regular backend-input manifest, records Go/module/embed inputs before the builds, builds the native owner, root test ELF and standard Go converter with Go 1.26.11, and prepares the Docker runtime from pinned Go/Python base digests. Preparation requires 14 GiB free host RAM and 85 GiB free disk. The first three native producers require 11 GiB free host and Docker VM RAM; bulk requires 17 GiB on both and 85 GiB free disk. These thresholds include the mandatory 8 GiB RAM reserve. Node 24, Python 3, OpenSSH `ssh-keygen`, a local Docker socket/named pipe and the exact preloaded Linux amd64 images are required. Bulk services share an owned loopback network namespace, publish no host ports and admit only explicitly listed existing workloads. The release job lists its PostgreSQL service CID. Select a sufficiently provisioned runner with `PLUTO_NATIVE_CI_RUNNER`; resource thresholds are not reduced automatically.
 
-An experimental local qualification verifies whether the same required native
-and ordinary CI can complete on a dedicated filesystem with a 10 GiB hard
-capacity. Use an ext4 or XFS block device capped at 10 GiB. Put the clean Pluto
+The experimental local compact launcher mirrors the `quality` job in
+`verify.yml`, including all required native and ordinary tests. A successful
+compact run measures disk use for that job. Telegram distribution and release verification and signing
+run in their separate workflows. Use an ext4 or XFS block device capped at
+10 GiB. Put the clean Pluto
 checkout and an empty dedicated Linux Docker daemon on that filesystem, with
 its Unix socket and classic `overlay2` data root there. Preload the existing
 qualified OCI inputs into that daemon and place the backend manifest on the
