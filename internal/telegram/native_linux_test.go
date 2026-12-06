@@ -841,7 +841,11 @@ func TestLinuxReadsOnlyPrivateOwnedSecretFiles(t *testing.T) {
 	if value, err := native.readSecret("fixture-token"); err == nil || value != "" {
 		t.Fatal("a multiply linked secret was accepted")
 	}
-	if err := os.WriteFile(filepath.Join(config.SecretsDir, "visible"), []byte("fixture"), 0644); err != nil {
+	visible := filepath.Join(config.SecretsDir, "visible")
+	if err := os.WriteFile(visible, []byte("fixture"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(visible, 0644); err != nil {
 		t.Fatal(err)
 	}
 	if value, err := native.readSecret("visible"); err == nil || value != "" {
