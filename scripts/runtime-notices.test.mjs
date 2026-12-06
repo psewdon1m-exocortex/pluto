@@ -35,6 +35,7 @@ test('actual offline signed release assets verify byte for byte when provided',a
   const result=await verifyRelease({directory,keyPath:path.join(directory,'release-public.pem'),version:manifest.version,revision:manifest.sourceRevision,repository});assert.equal(result.status,'PASS');
   const tag='pluto-v'+manifest.version,base=repository+'/releases/download/'+tag+'/',api='https://api.github.com/repos/'+repository.slice('https://github.com/'.length);
   const names=['pluto-release.json','pluto-release.json.sig.json','release-public.pem','bootstrap.sh','pluto-linux-amd64','pluto-linux-arm64',noticeAsset];
+  if (manifest.telegramArtifacts) names.push('telegram-bootstrap.sh','pluto-telegram-linux-amd64','pluto-telegram-linux-arm64');
   const assets=names.map(name=>({name,state:'uploaded',size:fs.statSync(path.join(directory,name)).size,browser_download_url:base+name}));
   const responses=new Map([[api+'/releases/tags/'+tag,Buffer.from(JSON.stringify({tag_name:tag,draft:false,prerelease:true,assets}))],[api+'/git/ref/tags/'+tag,Buffer.from(JSON.stringify({object:{type:'commit',sha:manifest.sourceRevision}}))],...names.map(name=>[base+name,fs.readFileSync(path.join(directory,name))])]);
   const options={directory,keyPath:path.join(directory,'release-public.pem'),version:manifest.version,revision:manifest.sourceRevision,repository,mode:'published',fetchBytes:async(url,maximum)=>{const bytes=responses.get(url);assert(bytes,'unexpected fixture request '+url);if(bytes.length>maximum)throw Error('Release download exceeds limit');return bytes;}};

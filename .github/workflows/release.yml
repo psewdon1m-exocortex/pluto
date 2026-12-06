@@ -105,8 +105,12 @@ jobs:
       - name: Verify final binaries and local signed release
         env:
           PLUTO_RELEASE_FIXTURE_DIR: ${{ github.workspace }}/dist
+          PLUTO_LEGACY_FIXTURE_BINARY: ${{ runner.temp }}/pluto-v0.1.4-linux-amd64
           PLUTO_GO_CI_C01_ALLOWED_RUNNING_IDS: '["${{ job.services.postgres.id }}"]'
         run: |
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --retry 2 --max-time 120 --max-filesize 67108864 \
+            https://github.com/psewdon1m-exocortex/pluto/releases/download/pluto-v0.1.4/pluto-linux-amd64 \
+            --output "$PLUTO_LEGACY_FIXTURE_BINARY"
           go install golang.org/x/vuln/cmd/govulncheck@v1.1.4
           govulncheck -mode=binary dist/pluto-linux-amd64
           govulncheck -mode=binary dist/pluto-linux-arm64
@@ -126,7 +130,13 @@ jobs:
           docker run --rm --cpus 1 --memory 768m --network none
           --env PLUTO_BOOTSTRAP_FIXTURE=1 --env PLUTO_RELEASE_FIXTURE_DIR=/assets
           -v "$PWD:/source:ro" -v "$PWD/dist:/assets:ro" -w /source
-          node:24-bookworm node --test --test-concurrency=1 scripts/bootstrap-distribution.test.mjs scripts/telegram-bootstrap.test.mjs
+          node:24-bookworm node --test scripts/bootstrap-distribution.test.mjs
+      - name: Qualify the standalone Telegram backend and optional Pluto executor bootstrap
+        run: >-
+          docker run --rm --cpus 1 --memory 768m --network none
+          --env PLUTO_BOOTSTRAP_FIXTURE=1 --env PLUTO_RELEASE_FIXTURE_DIR=/assets
+          -v "$PWD:/source:ro" -v "$PWD/dist:/assets:ro" -w /source
+          node:24-bookworm node --test scripts/telegram-bootstrap.test.mjs
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: signed-pluto-release-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}

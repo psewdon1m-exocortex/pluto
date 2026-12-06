@@ -109,3 +109,34 @@ func TestPrivateExecutorEndpoints(t *testing.T) {
 		}
 	}
 }
+
+func TestRemoteExecutorCannotReuseJobsFromAnotherDeployment(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "jobs.db")
+	store, err := OpenStore(t.Context(), path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.db.ExecContext(t.Context(), "UPDATE cursor SET next=42 WHERE id=1"); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.BindEndpoint(t.Context(), "remote-deployment", true); err == nil {
+		t.Fatal("an unbound database with pending Telegram state was adopted by a remote deployment")
+	}
+	if err := store.BindEndpoint(t.Context(), "legacy-local-deployment", false); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Close(); err != nil {
+		t.Fatal(err)
+	}
+	store, err = OpenStore(t.Context(), path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	if err := store.BindEndpoint(t.Context(), "legacy-local-deployment", false); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.BindEndpoint(t.Context(), "remote-deployment", true); err == nil {
+		t.Fatal("a bound database accepted a different executor")
+	}
+}
