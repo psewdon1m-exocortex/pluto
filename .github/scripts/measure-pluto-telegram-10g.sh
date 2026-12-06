@@ -5,19 +5,21 @@ set -euo pipefail
 # This is a fixture-signed distribution only; neither assets nor tags publish.
 reviewed=fa4a9a14b7a178b0173fc3fd46f5d52ed6ffe28f
 receipts="${RUNNER_TEMP:?}/pluto-telegram-10g-receipts"
-mountpoint="/mnt/pluto-telegram-10g-${GITHUB_RUN_ID:?}"
+# The original tests form real UNIX socket names under Go's temp directory.
+# Keep their physical path short on the dedicated GitHub-hosted VM.
+mountpoint="/mnt/pt"
 backing="$RUNNER_TEMP/pluto-telegram-10g.ext4"
 cap_bytes=$((10 * 1024 * 1024 * 1024))
 mkdir -p "$receipts"
-sudo mkdir -p "$mountpoint"
+sudo mkdir "$mountpoint"
 truncate -s "$cap_bytes" "$backing"
 mkfs.ext4 -q -F -m 0 "$backing"
 sudo mount -o loop,nosuid,nodev "$backing" "$mountpoint"
 sudo chown "$(id -u):$(id -g)" "$mountpoint"
-mkdir -p "$mountpoint"/{docker,exec,containerd,containerd-state,run,tmp,go-build,go-mod,go-temp,go-path,go-bin,docker-config,xdg-cache,xdg-config,xdg-data,xdg-state,tools,host-go}
-export TMPDIR="$mountpoint/tmp"
+mkdir -p "$mountpoint"/{docker,exec,containerd,containerd-state,run,t,g,go-build,go-mod,go-path,go-bin,docker-config,xdg-cache,xdg-config,xdg-data,xdg-state,tools,host-go}
+export TMPDIR="$mountpoint/t"
 export GOENV=off GOTOOLCHAIN=local GOTELEMETRY=off
-export GOCACHE="$mountpoint/go-build" GOMODCACHE="$mountpoint/go-mod" GOTMPDIR="$mountpoint/go-temp"
+export GOCACHE="$mountpoint/go-build" GOMODCACHE="$mountpoint/go-mod" GOTMPDIR="$mountpoint/g"
 export GOPATH="$mountpoint/go-path" GOBIN="$mountpoint/go-bin"
 export DOCKER_CONFIG="$mountpoint/docker-config" XDG_CACHE_HOME="$mountpoint/xdg-cache"
 export XDG_CONFIG_HOME="$mountpoint/xdg-config" XDG_DATA_HOME="$mountpoint/xdg-data" XDG_STATE_HOME="$mountpoint/xdg-state"
@@ -114,7 +116,7 @@ distribution=FAILED
   set -euo pipefail
   umask 077
   export PLUTO_REPOSITORY="https://github.com/$GITHUB_REPOSITORY"
-  export PLUTO_RELEASE_KEY_FILE="$mountpoint/tmp/pluto-fixture-key.pem"
+  export PLUTO_RELEASE_KEY_FILE="$mountpoint/t/pluto-fixture-key.pem"
   trap 'rm -f "$PLUTO_RELEASE_KEY_FILE"' EXIT
   openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072 -out "$PLUTO_RELEASE_KEY_FILE"
   node scripts/build-release.mjs
