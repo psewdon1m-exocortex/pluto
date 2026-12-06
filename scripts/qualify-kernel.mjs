@@ -33,7 +33,7 @@ const values = {
   [refs['services.saturn.sni']]: 'saturn.example.org',
   [refs['services.saturn.port']]: '443',
   [refs['repositories.pluto.url']]: 'https://github.com/psewdon1m-exocortex/pluto',
-  [refs['repositories.updater.url']]: 'https://github.com/psewdon1m-exocortex/updater',
+  [refs['repositories.updater.url']]: 'https://github.com/psewdon1m-exocortex/servitor',
 };
 let secret = false;
 const app = createKernelApp({
