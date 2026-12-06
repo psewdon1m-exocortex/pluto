@@ -76,6 +76,7 @@ jobs:
           python3 -I -B scripts/test-go-ci-dispatch.py
           python3 -I -B scripts/test-container-ci-accounting.py
           python3 -I -B scripts/test-worktree-source.py
+          python3 -I -B scripts/test-native-ci-space.py
           node --test scripts/native-fixture/bulk/producer-running.test.mjs
       - name: Prepare source-bound native and ordinary CI inputs
         env:

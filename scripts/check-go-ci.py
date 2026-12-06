@@ -271,7 +271,7 @@ BULK_PUBLIC_FILES = {'backend-inputs.json','ci-source-inputs.json','backend-imag
 
 def bulk_ci_script_inputs(project):
     project=Path(project).resolve();root=project/'scripts/native-fixture/bulk'
-    names={'scripts/run-bulk-ci.mjs','scripts/prepare-bulk-backend-inputs.mjs','scripts/check-go-ci.py','scripts/native-fixture/export_c01_ci.py','scripts/go-ci.py','scripts/run-c01-ci.py','scripts/prepare-c01-ci.sh'}
+    names={'scripts/run-bulk-ci.mjs','scripts/prepare-bulk-backend-inputs.mjs','scripts/check-go-ci.py','scripts/native-fixture/export_c01_ci.py','scripts/go-ci.py','scripts/run-c01-ci.py','scripts/prepare-c01-ci.sh','scripts/native_ci_space.py'}
     for file in root.rglob('*'):
         if file.is_symlink():raise ValueError('regular bulk helper source required')
         if file.is_file():names.add(file.relative_to(project).as_posix())
