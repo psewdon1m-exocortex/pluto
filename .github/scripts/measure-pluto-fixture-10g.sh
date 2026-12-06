@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# This diagnostic builds the immutable backend and runtime inputs. The ordinary,
-# native and bulk cases are not run on this 16 GB hosted runner.
+# This diagnostic builds the immutable backend and runtime inputs. It runs the
+# individually admitted native scopes, with no ordinary suite or bulk claim.
 saturn_revision=c19f43a7cfa4ddc9429098b6c10c012eb60f90fd
 postgres_ref=postgres:18.1-alpine@sha256:aa6eb304ddb6dd26df23d05db4e5cb05af8951cda3e0dc57731b771e0ef4ab29
 sftp_ref=atmoz/sftp:alpine@sha256:81fa92512bf8ead4849f33c1c153907b86d32d77704d1c62a9c70b4316ae9e50
@@ -28,7 +28,7 @@ sample() {
     "$(df -B1 --output=size,used,avail "$mountpoint" | tail -1 | xargs)" >> "$receipts/filesystem.tsv"
 }
 sample begin
-(while true; do sample poll; sleep 2; done) &
+(while true; do sample poll; sleep 1; done) &
 sampler=$!
 cleanup() {
   local status=$?
@@ -39,7 +39,9 @@ cleanup() {
     printf 'result_exit=%s\n' "$status"
     printf 'explicit_cap_bytes=%s\n' "$cap_bytes"
     printf 'saturn_revision=%s\npluto_revision=%s\n' "$saturn_revision" "$GITHUB_SHA"
-    printf 'native_tests=NOT_RUN\nordinary_tests=NOT_RUN\nproduction=NOT_RUN\n'
+    printf 'c01=%s\n' "$(cat "$receipts/c01-status.txt" 2>/dev/null || echo NOT_RUN)"
+    printf 'prepared=%s\n' "$(cat "$receipts/prepared-status.txt" 2>/dev/null || echo NOT_RUN)"
+    printf 'native_bulk=NOT_RUN\nordinary_tests=NOT_RUN\nproduction=NOT_RUN\n'
     awk '$4>max{max=$4} END{printf "peak_sampled_filesystem_used_bytes=%.0f\n",max}' "$receipts/filesystem.tsv"
   } | tee "$receipts/status.txt"
   if [[ -f "$mountpoint/run/docker.pid" ]]; then
@@ -158,8 +160,5 @@ docker run --rm --network none --read-only --cap-drop ALL --memory 512m --pids-l
 cp "$mountpoint/backend-inputs.json" "$receipts/backend-inputs.json"
 sample backend-verified
 
-native_context="$mountpoint/pluto/scripts/native-fixture"
-docker build --platform linux/amd64 --network none -f "$native_context/Dockerfile.ci" \
-  -t pluto-native-ci-runtime:measurement "$native_context"
-printf 'native-runtime %s\n' "$(read_image pluto-native-ci-runtime:measurement)" >> "$receipts/images.txt"
-sample native-runtime
+bash "$mountpoint/pluto/.github/scripts/measure-pluto-native-c01.sh" "$mountpoint" "$receipts"
+sample native-complete
