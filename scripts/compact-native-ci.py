@@ -30,7 +30,7 @@ def dedicated_environment(root, socket, run_dir, backend):
         'PATH', 'HOME', 'USER', 'LOGNAME', 'LANG', 'LC_ALL', 'SSL_CERT_FILE', 'SSL_CERT_DIR',
         'HTTP_PROXY', 'HTTPS_PROXY', 'NO_PROXY', 'http_proxy', 'https_proxy', 'no_proxy',
     ) if name in os.environ}
-    for name in space.WORK_PATH_VARS:
+    for name in (*space.WORK_PATH_VARS, 'XDG_CONFIG_HOME', 'XDG_DATA_HOME', 'XDG_STATE_HOME'):
         target = run_dir / name.lower().replace('_', '-')
         target.mkdir(mode=0o700)
         env[name] = str(target)
