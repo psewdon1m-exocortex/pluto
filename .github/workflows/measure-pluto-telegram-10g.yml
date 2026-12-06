@@ -1,0 +1,28 @@
+name: Pluto Telegram distribution (10 GiB)
+
+on:
+  push:
+    branches: [ci/pluto-telegram-10g-20261206]
+
+permissions:
+  contents: read
+
+jobs:
+  measure:
+    name: Exact Telegram distribution lane in a capped filesystem
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Measure the reviewed Telegram distribution lane
+        run: bash .github/scripts/measure-pluto-telegram-10g.sh
+      - name: Preserve measurements and test results
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: pluto-telegram-10g-${{ github.run_id }}
+          path: ${{ runner.temp }}/pluto-telegram-10g-receipts
+          if-no-files-found: error
+          retention-days: 14
