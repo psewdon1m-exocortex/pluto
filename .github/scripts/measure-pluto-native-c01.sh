@@ -43,6 +43,15 @@ artifacts="$cap/prepared"
 trap 'if [[ -f "$artifacts/build-admission.json" ]]; then cp "$artifacts/build-admission.json" "$receipts/build-admission.json"; fi' EXIT
 bash scripts/prepare-c01-ci.sh "$artifacts"
 cp "$artifacts/test-binaries.json" "$receipts/test-binaries.json"
+# The producer's sealed container intentionally has no DAC override. These are
+# locally generated public ELF files, like the six test binaries and converter.
+for binary in pluto-native-owner pluto-ci; do
+  path="$artifacts/$binary"
+  test -f "$path" && test ! -L "$path"
+  sha256sum "$path" > "$receipts/$binary.sha256"
+  chmod 0555 "$path"
+  sha256sum -c "$receipts/$binary.sha256"
+done
 image="$(sed -n 's/^PLUTO_GO_CI_C01_IMAGE=//p' "$artifacts/c01.env")"
 [[ "$image" =~ ^sha256:[a-f0-9]{64}$ ]]
 docker image inspect --format 'native-runtime {{.Id}} {{.Size}} {{.Os}} {{.Architecture}}' "$image" >> "$receipts/images.txt"
